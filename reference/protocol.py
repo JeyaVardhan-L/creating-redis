@@ -67,7 +67,8 @@ def _number(buf, pos, limit):
             raise ProtocolError("too big length line")
         return None
     text = bytes(buf[pos:end])
-    if not text.removeprefix(b"-").isdigit() or int(text) > limit:
+    if (len(text) > 20 or not text.removeprefix(b"-").isdigit()
+            or int(text) > limit):
         raise ProtocolError("invalid length")
     return int(text), end + 2
 

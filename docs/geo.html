@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 5: Geo · kvlab</title>
+<meta name="description" content="Store places and ask which ones are near. This needs lesson 4.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/geo.html">
+<meta property="og:title" content="Lesson 5: Geo · kvlab">
+<meta property="og:description" content="Store places and ask which ones are near. This needs lesson 4.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/geo.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html" aria-current="page"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html" aria-current="page"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Geo</h1>
+<p>Store places and ask which ones are near. This needs lesson 4.</p>
+<h2 id="the-idea">The idea</h2>
+<p>A sorted set orders by one number. A place has two: longitude and latitude. If you could fold the pair into one number so that nearby places usually get nearby numbers, the sorted set would do the rest. That is what a geohash does, and Redis’s geo commands have no storage of their own.</p>
+<p>Think of cutting the map in half again and again, first left/right, then bottom/top. Each cut gives one bit. After 26 cuts each way you have 52 bits, which name one small cell. A 64-bit float holds whole numbers exactly up to 53 bits, so 52 fit in a score.</p>
+<h2 id="encoding">Encoding</h2>
+<ol><li>Longitude runs from -180 to 180. Latitude runs from -85.05112878 to 85.05112878, where the square web map ends.</li><li>Scale each value to 0..1 in its range, multiply by 2^26 and drop the fraction.</li><li>Weave the two numbers together bit by bit. Latitude takes the even bits, starting with bit 0. Longitude takes the odd ones.</li></ol>
+<p>Step 3 can be a loop over 26 bits. The usual fast version spreads the bits in five steps, moving blocks of 16, then 8, 4, 2 and 1, with a mask after each move.</p>
+<p>To decode, undo the weaving and take the middle of the cell. The answer is slightly off from what was stored, and that is expected.</p>
+<p>Palermo is a good test. 13.361389, 38.115556 must give the score 3479099956230698.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Scale to a cell number.</strong> Both axes use the same function with a different limit.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code>LON, LAT, STEPS = 180.0, 85.05112878, 26
+
+<span class="k">def</span> to_cell(value, limit):
+    cell = int((value + limit) / (2 * limit) * 2**STEPS)
+    <span class="k">return</span> min(cell, 2**STEPS - 1)            <span class="c"># the far edge belongs to the last cell</span>
+
+<span class="k">assert</span> to_cell(-180.0, LON) == 0
+<span class="k">assert</span> to_cell(0.0, LON) == 2**25
+<span class="k">assert</span> to_cell(180.0, LON) == 2**26 - 1
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Weave with a plain loop first.</strong> Get it right, then make it fast if you like.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> weave(even, odd):
+    result = 0
+    <span class="k">for</span> bit <span class="k">in</span> range(STEPS):
+        result |= (even &gt;&gt; bit &amp; 1) &lt;&lt; (2 * bit)
+        result |= (odd &gt;&gt; bit &amp; 1) &lt;&lt; (2 * bit + 1)
+    <span class="k">return</span> result
+
+<span class="k">def</span> geohash(lon, lat):
+    <span class="k">return</span> weave(to_cell(lat, LAT), to_cell(lon, LON))
+
+<span class="k">assert</span> weave(0b11, 0b00) == 0b0101
+<span class="k">assert</span> weave(0b00, 0b11) == 0b1010
+<span class="k">assert</span> geohash(13.361389, 38.115556) == 3479099956230698
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>If the last line fails, the usual cause is that latitude and longitude are swapped.</p>
+<p><strong>Undo it.</strong> Collect every second bit, then return the middle of the cell.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> unweave(number):
+    <span class="k">return</span> sum((number &gt;&gt; (2 * bit) &amp; 1) &lt;&lt; bit <span class="k">for</span> bit <span class="k">in</span> range(STEPS))
+
+<span class="k">def</span> from_cell(cell, limit):
+    <span class="k">return</span> (cell + 0.5) / 2**STEPS * (2 * limit) - limit
+
+<span class="k">def</span> position(score):
+    <span class="k">return</span> from_cell(unweave(score &gt;&gt; 1), LON), from_cell(unweave(score), LAT)
+
+lon, lat = position(3479099956230698)
+<span class="k">assert</span> abs(lon - 13.361389) &lt; 0.00001 <span class="k">and</span> abs(lat - 38.115556) &lt; 0.00001
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="distance">Distance</h2>
+<p>Use the haversine formula, which treats the Earth as a sphere. With both angles in radians:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>h = sin²(Δlat / 2) + cos(lat1) · cos(lat2) · sin²(Δlon / 2)
+distance = 2 · R · asin(√h)
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>Redis uses R = 6372797.560856 metres. Use the same number, or your answers will differ in the last digits. Measure between decoded positions, not the original ones.</p>
+<p>In code, with the two cities from the Redis manual:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">from</span> math <span class="k">import</span> asin, cos, radians, sin, sqrt
+
+<span class="k">def</span> distance(a, b):
+    lon1, lat1, lon2, lat2 = map(radians, (*a, *b))
+    h = sin((lat2 - lat1) / 2)**2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2)**2
+    <span class="k">return</span> 2 * 6372797.560856 * asin(sqrt(h))
+
+palermo = position(geohash(13.361389, 38.115556))
+catania = position(geohash(15.087269, 37.502669))
+<span class="k">assert</span> <span class="s">f"</span>{distance(palermo, catania):<span class="s">.4f</span>}<span class="s">"</span> == <span class="s">"166274.1516"</span>
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>GEOADD key lon lat member...</code></td><td>How many are new. Off the map is an error</td></tr><tr><td><code>GEOPOS key member...</code></td><td><code>[lon, lat]</code> for each, or a null array</td></tr><tr><td><code>GEODIST key a b [m|km|ft|mi]</code></td><td>Text with 4 decimals, or null</td></tr><tr><td><code>GEOSEARCH key FROMLONLAT lon lat BYRADIUS r unit</code></td><td>Members inside the circle</td></tr><tr><td><code>GEOSEARCH key FROMMEMBER m BYRADIUS r unit</code></td><td>The same, around a member</td></tr></tbody></table></div>
+<p><code>GEOSEARCH</code> also takes <code>ASC</code> or <code>DESC</code> and <code>COUNT n</code>. Longitude always comes first.</p>
+<h2 id="searching-faster">Searching faster</h2>
+<p>The finished server measures the distance to every member. Redis does less. Cells that share their leading bits form a square, and that square is one unbroken range of scores. So pick a square about as wide as the circle, take it and its eight neighbours, read nine ranges from the sorted set, and measure only what they contain.</p>
+<p>The neighbours matter because two places on either side of a cut can be metres apart and have very different scores.</p>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 5
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>How big is one cell?</summary>
+<p>The equator is about 40,075 km long. Cut into 2^26 pieces, that is about 0.6 metres. So a stored position is off by less than a metre.</p>
+</details>
+<details><summary>Does ZREM work on a geo key?</summary>
+<p>Yes. There is no separate geo type, so every sorted set command works. That is also why Redis has no command for removing a place.</p>
+</details>
+<details><summary>Do two places with close scores have to be close on the map?</summary>
+<p>Usually they are, but not always. Along the edge between two large squares the score jumps. That is why a search must look at neighbouring squares, and must measure the real distance at the end.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Build the nine-range search. Test it against the simple version with random points, and include points near longitude 180.</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/geo.py">geo.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/data-types/geospatial/">Geospatial</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 5</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="05_geo" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="sorted-sets.html"><span>Before this</span>Sorted sets</a><a href="bits.html"><span>Next</span>Bits</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#encoding">Encoding</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#distance">Distance</a></li><li><a href="#build-it">Build it</a></li><li><a href="#searching-faster">Searching faster</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

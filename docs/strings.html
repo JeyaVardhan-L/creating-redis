@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 2: Strings · kvlab</title>
+<meta name="description" content="Store values under keys, count with them, and let them expire.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/strings.html">
+<meta property="og:title" content="Lesson 2: Strings · kvlab">
+<meta property="og:description" content="Store values under keys, count with them, and let them expire.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/strings.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html" aria-current="page"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html" aria-current="page"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Strings</h1>
+<p>Store values under keys, count with them, and let them expire.</p>
+<h2 id="the-idea">The idea</h2>
+<p>At heart the server is one dictionary from key to value. A second dictionary holds deadlines for the few keys that have one. Keeping deadlines apart means keys without one cost nothing extra.</p>
+<p>A deadline is a point in time, not a duration. Turn “in 10 seconds” into a clock time as soon as it arrives. You will be glad of this in lesson 10, when a value is loaded an hour after it was written.</p>
+<p>There are two ways to remove expired keys, and you want both:</p>
+<ul><li>On access: before using a key, check its deadline. This makes the answers correct.</li><li>In the background: a few times a second, look at some keys that have deadlines and drop the dead ones. This frees memory nobody asks about.</li></ul>
+<p>Route every read through one function that does the check. If commands look in the dictionary directly, one of them will forget.</p>
+<h2 id="what-happens-to-one-key">What happens to one key</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>time      command               data             deadlines
+12:00:00  SET code 1234 EX 10   code = 1234      code = 12:00:10
+12:00:04  GET code              code = 1234      code = 12:00:10     replies 1234
+12:00:12  GET code              (removed)        (removed)           replies null
+</code></pre></div>
+<p>Between 12:00:10 and 12:00:12 the key was still in memory, although it was already dead. No client could tell, because the only way to look at it is through the function that checks.</p>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>SET key value</code></td><td><code>OK</code>. Replaces any type and clears an old deadline</td></tr><tr><td><code>SET ... EX s</code> / <code>PX ms</code></td><td>Also sets a deadline. Zero or less is an error</td></tr><tr><td><code>SET ... NX</code> / <code>XX</code></td><td>Only if the key is missing / present. Otherwise null</td></tr><tr><td><code>GET key</code></td><td>The value, or null</td></tr><tr><td><code>DEL key...</code></td><td>How many keys were removed</td></tr><tr><td><code>EXISTS key...</code></td><td>How many exist. A key named twice counts twice</td></tr><tr><td><code>TYPE key</code></td><td><code>string</code>, or <code>none</code></td></tr><tr><td><code>KEYS pattern</code></td><td>Matching keys, where <code>*</code> matches anything</td></tr><tr><td><code>EXPIRE key s</code>, <code>PERSIST key</code></td><td>1 if it changed something, otherwise 0</td></tr><tr><td><code>TTL key</code>, <code>PTTL key</code></td><td>Time left. -1 with no deadline, -2 with no key</td></tr><tr><td><code>INCR</code>, <code>DECR</code>, <code>INCRBY key n</code></td><td>The new number. A missing key counts as 0</td></tr></tbody></table></div>
+<p>Counters are ordinary strings that hold decimal digits. The range is a signed 64-bit integer; going past it is an error, and so is text that is not a whole number. Counting keeps the deadline.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>One door to the data.</strong> Every command goes through <code>get</code>, <code>put</code> and <code>remove</code>. In later lessons these are where you wake waiting clients, mark watched keys and write the log.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> time
+
+<span class="k">def</span> now_ms():
+    <span class="k">return</span> time.time_ns() // 1_000_000
+
+<span class="k">class</span> Keyspace:
+    <span class="k">def</span> __init__(self):
+        self.data = {}
+        self.deadlines = {}
+
+    <span class="k">def</span> get(self, key):
+        deadline = self.deadlines.get(key)
+        <span class="k">if</span> deadline <span class="k">is</span> <span class="k">not</span> <span class="k">None</span> <span class="k">and</span> deadline &lt;= now_ms():
+            self.remove(key)
+        <span class="k">return</span> self.data.get(key)
+
+    <span class="k">def</span> put(self, key, value, keep_deadline=<span class="k">False</span>):
+        self.data[key] = value
+        <span class="k">if</span> <span class="k">not</span> keep_deadline:
+            self.deadlines.pop(key, <span class="k">None</span>)
+
+    <span class="k">def</span> remove(self, key):
+        self.deadlines.pop(key, <span class="k">None</span>)
+        <span class="k">return</span> self.data.pop(key, <span class="k">None</span>) <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>
+
+keys = Keyspace()
+keys.put(<span class="s">b"code"</span>, <span class="s">b"1234"</span>)
+keys.deadlines[<span class="s">b"code"</span>] = now_ms() - 1      <span class="c"># one millisecond ago</span>
+<span class="k">assert</span> keys.get(<span class="s">b"code"</span>) <span class="k">is</span> <span class="k">None</span>
+<span class="k">assert</span> <span class="s">b"code"</span> <span class="k">not</span> <span class="k">in</span> keys.data
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Read numbers strictly.</strong> Decide what is allowed first, then convert.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> re
+
+<span class="k">def</span> whole_number(text):
+    <span class="k">if</span> <span class="k">not</span> re.fullmatch(<span class="s">rb"0|-?[1-9][0-9]{0,18}"</span>, text):
+        <span class="k">raise</span> ValueError(<span class="s">"ERR value is not an integer or out of range"</span>)
+    number = int(text)
+    <span class="k">if</span> <span class="k">not</span> -2**63 &lt;= number &lt; 2**63:
+        <span class="k">raise</span> ValueError(<span class="s">"ERR value is not an integer or out of range"</span>)
+    <span class="k">return</span> number
+
+<span class="k">assert</span> whole_number(<span class="s">b"-42"</span>) == -42
+<span class="k">for</span> bad <span class="k">in</span> (<span class="s">b""</span>, <span class="s">b" 1"</span>, <span class="s">b"+1"</span>, <span class="s">b"01"</span>, <span class="s">b"-0"</span>, <span class="s">b"1_000"</span>, <span class="s">b"9223372036854775808"</span>):
+    <span class="k">try</span>:
+        whole_number(bad)
+    <span class="k">except</span> ValueError:
+        <span class="k">continue</span>
+    <span class="k">raise</span> AssertionError(bad)
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>The <code>{0,18}</code> matters. It turns away a number with thousands of digits before Python tries to convert it.</p>
+<p><strong>Read the options of SET in a loop.</strong> They can come in any order, and some take a value. Walk through them with an iterator: <code>EX</code> pulls one more item from it. Reject what makes no sense together, such as <code>NX</code> with <code>XX</code>.</p>
+<p><strong>Then the background sweep.</strong> Ten times a second, pick 20 random keys that have deadlines and drop the dead ones. If a quarter or more were dead, go round again at once.</p>
+<h2 id="why-incr-exists">Why INCR exists</h2>
+<p>A client could <code>GET</code> a number, add one and <code>SET</code> it. Two clients doing that together can both read 5 and both write 6. One count is lost. <code>INCR</code> does the whole step inside the server, where nothing can come between.</p>
+<h2 id="where-people-trip">Where people trip</h2>
+<ul><li>Confusing an empty value with a missing one. The first is <code>$0\r\n\r\n</code>, the second <code>$-1\r\n</code>. In languages where empty strings are falsy this slips in easily. The finished server had this bug in <code>INCR</code> until the tests caught it.</li><li>Parsing numbers with a forgiving function. Python’s <code>int()</code> accepts <code>" 1"</code> and <code>"1_000"</code>. Redis does not.</li><li>Forgetting that a plain <code>SET</code> clears the deadline.</li></ul>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 2
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>Why is checking on access not enough by itself?</summary>
+<p>The answers would be right, but a key that nobody asks for again would stay in memory forever. Think of login sessions: most are never read after they expire.</p>
+</details>
+<details><summary>Why is the background sweep not enough by itself?</summary>
+<p>It runs now and then and looks at a sample. A key could be read after its deadline and before the sweep reaches it, and the client would get a value that should be gone.</p>
+</details>
+<details><summary>Should INCR on a key with 50 seconds left keep the deadline?</summary>
+<p>Yes. It changes the value of the same key. This is what makes simple rate limits work: count requests in a key that disappears after a minute.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Your background sweep must not stall the server when a million keys expire together. Look at a small sample and go again only if many of them were dead. Why is sampling good enough here?</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/keyspace.py">keyspace.py</a>, <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/strings.py">strings.py</a>. Manual: <a href="https://redis.io/docs/latest/commands/set/">SET</a>, <a href="https://redis.io/docs/latest/commands/expire/">EXPIRE</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 2</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="02_strings" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="protocol.html"><span>Before this</span>Protocol</a><a href="lists.html"><span>Next</span>Lists</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#what-happens-to-one-key">What happens to one key</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#why-incr-exists">Why INCR exists</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

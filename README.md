@@ -2,11 +2,18 @@
 
 Build a working Redis-compatible server from an empty file, in 13 lessons.
 
+**Read the course online: https://jeyavardhan-l.github.io/creating-redis/**
+
 Each lesson explains one idea, lists the behaviour to build, and has tests that talk to your server over a real socket. A finished server is included, so you can compare your answer or read ahead when you are stuck.
 
 ## Start
 
-You need Python 3.12 or newer. There is nothing to install.
+You need Python 3.12 or newer. There is nothing else to install. [guide/start.md](guide/start.md) explains the setup in more detail.
+
+```
+git clone https://github.com/JeyaVardhan-L/creating-redis.git
+cd creating-redis
+```
 
 1. Read [lessons/01_protocol.md](lessons/01_protocol.md).
 2. Write your server in [workspace/main.py](workspace/main.py).
@@ -57,6 +64,24 @@ It uses only the standard library. Read [reference/server.py](reference/server.p
 ```
 python check.py --reference
 ```
+
+## More pages
+
+- [Inside the finished server](guide/design.md)
+- [All commands](guide/commands.md)
+- [Troubleshooting](guide/troubleshooting.md)
+- [Glossary](guide/glossary.md)
+
+## Changing the course
+
+The website in `docs/` is made from `lessons/` and `guide/`. After editing them, run:
+
+```
+python site/build.py
+python -m unittest tests.extra.test_snippets
+```
+
+The second command runs every Python snippet printed in the lessons.
 
 ## What it leaves out
 

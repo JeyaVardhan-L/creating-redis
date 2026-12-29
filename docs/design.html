@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the finished server · kvlab</title>
+<meta name="description" content="A tour of the reference server: which file does what, and what happens to one command on its way through.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/design.html">
+<meta property="og:title" content="Inside the finished server · kvlab">
+<meta property="og:description" content="A tour of the reference server: which file does what, and what happens to one command on its way through.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/design.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html" aria-current="page"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html" aria-current="page"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Inside the finished server</h1>
+<p>A tour of the reference server: which file does what, and what happens to one command on its way through.</p>
+<p>Read this after lesson 3, or whenever you want to compare your design with another one.</p>
+<h2 id="the-files">The files</h2>
+<div class="table"><table><thead><tr><th scope="col">File</th><th scope="col">Its job</th></tr></thead><tbody><tr><td><code>protocol.py</code></td><td>Bytes to commands, values to bytes</td></tr><tr><td><code>keyspace.py</code></td><td>The data, the deadlines, sorted sets and streams</td></tr><tr><td><code>server.py</code></td><td>Connections, dispatch, waiting clients, and the path of every write</td></tr><tr><td><code>commands/</code></td><td>One file for each feature, 64 commands in all</td></tr><tr><td><code>aof.py</code>, <code>rdb.py</code></td><td>The append log and the snapshots</td></tr><tr><td><code>replication.py</code></td><td>A replica following its master</td></tr><tr><td><code>access.py</code></td><td>Users and passwords</td></tr><tr><td><code>config.py</code></td><td>Command line options</td></tr></tbody></table></div>
+<p>It is about 2,300 lines and uses only the standard library.</p>
+<h2 id="the-life-of-a-command">The life of a command</h2>
+<p>A client sends <code>SET city Oslo EX 60</code>.</p>
+<ol><li>The event loop hands the bytes to <code>Connection.data_received</code>, which adds them to the buffer.</li><li><code>pump</code> asks <code>parse_command</code> for a whole command and gets a list of five byte strings.</li><li><code>Server.dispatch</code> looks up <code>SET</code>. <code>_refuse</code> runs all the checks: argument count, login, subscribed mode, replica, transaction.</li><li><code>_run</code> notes how many changes there have been, then calls the function for <code>SET</code>.</li><li>That function stores the value and the deadline. Each change goes through <code>_key_changed</code>, which adds one to the count, marks watching clients and notes keys that somebody waits for.</li><li>The count has moved, so <code>propagate</code> sends <code>SET city Oslo PXAT &lt;time&gt;</code> to the append log and to every replica.</li><li><code>serve_waiters</code> gives blocked clients their turn.</li><li><code>encode</code> turns <code>OK</code> into <code>+OK\r\n</code>, which goes back to the client.</li></ol>
+<p>All of this happens without a pause. No other client’s command can run between steps 2 and 8.</p>
+<h2 id="three-decisions-that-shape-the-rest">Three decisions that shape the rest</h2>
+<h3 id="every-change-goes-through-one-function">Every change goes through one function</h3>
+<p>Four parts of the server need to know that a key has changed: waiting clients, watching clients, the log and the replicas. If each command had to tell all four, one would be forgotten sooner or later. The commands know nothing about any of them.</p>
+<h3 id="a-command-that-waits-is-an-object-not-a-sleeping-thread">A command that waits is an object, not a sleeping thread</h3>
+<p><code>BLPOP</code>, <code>XREAD BLOCK</code> and <code>WAIT</code> return a <code>Block</code>: some keys, a function to try again, a time limit, and the answer to give when time runs out. One piece of code handles all three. In a transaction, that same code takes the time-out answer at once.</p>
+<h3 id="the-log-records-effects">The log records effects</h3>
+<p>Each command may replace what gets logged. <code>XADD s *</code> logs the ID that was chosen, and <code>BLPOP</code> logs a plain <code>LPOP</code>. The log and the replicas use the same text, so solving this once solves it for both.</p>
+<h2 id="weak-points">Weak points</h2>
+<p>Knowing these is as useful as knowing what works.</p>
+<ul><li>A subscriber that stops reading makes the server hold its unsent messages without limit.</li><li>A command with a great many arguments that arrives in small pieces is parsed again from its start each time.</li><li><code>SAVE</code>, <code>KEYS</code> and <code>BGREWRITEAOF</code> stop everything while they run. In Redis, the last one works in the background.</li><li><code>GEOSEARCH</code> measures every member.</li><li>If the disk is full, the change stays in memory although it could not be logged.</li><li>Streams inside a snapshot can only be read by this server.</li></ul>
+<p>Each of them is a good exercise.</p>
+<h2 id="compared-with-redis">Compared with Redis</h2>
+<div class="table"><table><thead><tr><th scope="col"><span class=visually-hidden>Number</span></th><th scope="col">This server</th><th scope="col">Redis</th></tr></thead><tbody><tr><td>Language</td><td>Python</td><td>C</td></tr><tr><td>Sorted sets</td><td>Sorted array</td><td>Skip list, and a packed layout for small sets</td></tr><tr><td>Streams</td><td>Two parallel lists</td><td>Radix tree of packed blocks</td></tr><tr><td>Reconnecting replica</td><td>Always a full copy</td><td>Continues from its offset if it can</td></tr><tr><td>Background saving</td><td>None</td><td>A forked process</td></tr><tr><td>Permissions</td><td>Passwords only</td><td>Commands, keys and channels</td></tr></tbody></table></div>
+<p>The behaviour a client sees is meant to be the same for the commands covered here. The speed is not: Redis is far faster.</p>
+
+<nav class="turn" aria-label="Before and next"><a href="access.html"><span>Before this</span>Access</a><a href="commands.html"><span>Next</span>Commands</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-files">The files</a></li><li><a href="#the-life-of-a-command">The life of a command</a></li><li><a href="#three-decisions-that-shape-the-rest">Three decisions that shape the rest</a></li><li><a href="#weak-points">Weak points</a></li><li><a href="#compared-with-redis">Compared with Redis</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

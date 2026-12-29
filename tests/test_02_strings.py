@@ -59,7 +59,7 @@ class Strings(Lesson):
         self.assertGreater(self.c("TTL", "n"), 90)
 
     def test_counting_refuses_other_text(self):
-        for bad in ("ten", "1.5", " 1", "1_000", "", 2**63):
+        for bad in ("ten", "1.5", " 1", "1_000", "", "-0", 2**63, "9" * 5000):
             self.c("SET", "n", bad)
             self.assertFails(self.c("INCR", "n"), "ERR value is not an integer")
         self.c("SET", "n", 2**63 - 1)

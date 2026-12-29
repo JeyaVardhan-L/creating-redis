@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kvlab: build Redis from an empty file</title>
+<meta name="description" content="Thirteen lessons with tests. Write your own Redis-compatible server, from the first socket to replication.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/">
+<meta property="og:title" content="kvlab: build Redis from an empty file">
+<meta property="og:description" content="Thirteen lessons with tests. Write your own Redis-compatible server, from the first socket to replication.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<main id="main">
+<section class="container hero">
+<div>
+<h1>Build Redis from an empty file</h1>
+<p class="lead">Thirteen lessons, each with tests that talk to your server.</p>
+<div class="hero__do"><a class="key key--primary" href="start.html">Start the course</a><a class="key" href="#lessons">See the lessons</a></div>
+</div>
+<div class="wire">
+<label for="command">Type a command, see its bytes</label>
+<input id="command" value="SET city Oslo" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+<div class="wire__rows" tabindex="0" role="region" aria-label="The bytes of the command"><table><tbody id="wire-rows"><tr><td>*3\r\n</td><td>3 values to come</td></tr><tr><td>$3\r\n</td><td>the next value has 3 bytes</td></tr><tr><td>SET\r\n</td><td>the value</td></tr><tr><td>$4\r\n</td><td>the next value has 4 bytes</td></tr><tr><td>city\r\n</td><td>the value</td></tr><tr><td>$4\r\n</td><td>the next value has 4 bytes</td></tr><tr><td>Oslo\r\n</td><td>the value</td></tr></tbody></table></div>
+<p class="wire__sum" id="wire-sum" aria-live="polite">33 bytes in all. \r\n is two bytes.</p>
+</div>
+</section>
+
+<section class="container block" id="lessons">
+<h2>The lessons</h2>
+<ol class="index"><li><a href="protocol.html"><span class="index__n">1</span><span class="index__t">Protocol</span><span class="index__d">Build a server that accepts connections, understands commands and answers PING and ECHO.</span><span class="index__s" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="index__n">2</span><span class="index__t">Strings</span><span class="index__d">Store values under keys, count with them, and let them expire.</span><span class="index__s" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="index__n">3</span><span class="index__t">Lists</span><span class="index__d">Add ordered lists, and let a client wait until one has something in it.</span><span class="index__s" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="index__n">4</span><span class="index__t">Sorted sets</span><span class="index__d">Keep names ordered by a number, as in a leaderboard.</span><span class="index__s" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="index__n">5</span><span class="index__t">Geo</span><span class="index__d">Store places and ask which ones are near. This needs lesson 4.</span><span class="index__s" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="index__n">6</span><span class="index__t">Bits</span><span class="index__d">Treat a string as a long row of yes/no answers.</span><span class="index__s" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="index__n">7</span><span class="index__t">Streams</span><span class="index__d">Keep a log of events that many readers can follow, each at its own pace.</span><span class="index__s" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="index__n">8</span><span class="index__t">Transactions</span><span class="index__d">Run several commands as one step, and notice when somebody else got there first.</span><span class="index__s" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="index__n">9</span><span class="index__t">Pub/sub</span><span class="index__d">Send a message to everyone who is listening right now.</span><span class="index__s" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="index__n">10</span><span class="index__t">Append log</span><span class="index__d">Write down every change, so the data survives a crash.</span><span class="index__s" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="index__n">11</span><span class="index__t">Snapshots</span><span class="index__d">Save the whole dataset in one compact file and load it again.</span><span class="index__s" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="index__n">12</span><span class="index__t">Replication</span><span class="index__d">Keep a second server up to date with the first. This needs lessons 8 and 11.</span><span class="index__s" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="index__n">13</span><span class="index__t">Access</span><span class="index__d">Ask clients who they are before doing what they say.</span><span class="index__s" data-done="13_access"></span></a></li></ol>
+</section>
+
+<section class="container block">
+<h2>Write, check, fix, repeat</h2>
+<div class="pair">
+<div><h3>Before you start</h3><div class="code"><pre tabindex="0" role="region" aria-label="Terminal">$ python check.py 1
+FAIL  01 protocol
+
+Nothing is listening on port 64421.
+The server printed:
+TODO: listen on 127.0.0.1:64421</pre></div></div>
+<div><h3>When lesson 3 is done</h3><div class="code"><pre tabindex="0" role="region" aria-label="Terminal">$ python check.py 3
+pass  01 protocol
+pass  02 strings
+pass  03 lists
+
+All passed.</pre></div></div>
+</div>
+</section>
+
+<section class="container block">
+<h2>What one SET goes through</h2>
+<ol class="path">
+<li>Bytes arrive and join the client’s buffer</li>
+<li>The parser finds a whole command</li>
+<li>Dispatch checks the login and the arguments</li>
+<li>The value and its deadline are stored</li>
+<li>Clients watching the key are marked</li>
+<li>The change goes to the log and the replicas</li>
+<li>Clients waiting for the key get their turn</li>
+<li>The reply is sent</li>
+</ol>
+<p class="after"><a href="design.html">Tour the finished server</a></p>
+</section>
+
+<section class="container block">
+<h2>Get the course</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal">git clone https://github.com/JeyaVardhan-L/creating-redis.git
+cd creating-redis
+python check.py 1</pre><button class="copy" type="button" hidden>Copy</button></div>
+<p class="after">You need Python 3.12 or newer, and nothing else.</p>
+</section>
+</main>
+
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

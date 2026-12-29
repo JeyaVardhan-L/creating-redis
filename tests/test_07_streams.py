@@ -21,6 +21,7 @@ class Streams(Lesson):
             self.assertFails(self.c("XADD", "log", bad, "a", 1), "ERR The ID specified in XADD is")
         self.assertFails(self.c("XADD", "new", "0-0", "a", 1), "ERR The ID specified in XADD must")
         self.assertFails(self.c("XADD", "new", "x-1", "a", 1), "ERR Invalid stream ID")
+        self.assertFails(self.c("XADD", "new", "9" * 5000 + "-1", "a", 1), "ERR Invalid stream ID")
         self.assertEqual(self.c("EXISTS", "new"), 0)
 
     def test_the_server_can_pick_the_sequence(self):

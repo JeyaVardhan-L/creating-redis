@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 6: Bits · kvlab</title>
+<meta name="description" content="Treat a string as a long row of yes/no answers.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/bits.html">
+<meta property="og:title" content="Lesson 6: Bits · kvlab">
+<meta property="og:description" content="Treat a string as a long row of yes/no answers.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/bits.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html" aria-current="page"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html" aria-current="page"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Bits</h1>
+<p>Treat a string as a long row of yes/no answers.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Suppose you want to know which users visited today. Give each user a number and set that bit in today’s value. Ten million users fit in 1.25 MB. “How many visited?” is a count of set bits. “Who came on both days?” is an AND of two values.</p>
+<p>There is no new type. These commands read and write the same strings as <code>GET</code> and <code>SET</code>.</p>
+<p>Bit 0 is the leftmost bit of the first byte, the one worth 128. For bit number <code>n</code>, the byte is <code>n // 8</code> and the mask is <code>128 &gt;&gt; (n % 8)</code>. The letter <code>h</code> is 01101000, so in the string <code>h</code> bits 1, 2 and 4 are set.</p>
+<h2 id="finding-one-bit">Finding one bit</h2>
+<p>Where is bit 10?</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>bit number   0 1 2 3 4 5 6 7   8 9 10 11 12 13 14 15
+byte         ------- 0 -----   ---------- 1 --------
+                                   ^
+10 // 8 = 1      the second byte
+10 %  8 = 2      the third bit from the left
+128 &gt;&gt; 2 = 32    the mask, 00100000
+</code></pre></div>
+<p>To read the bit, use <code>byte &amp; 32</code>. To set it, <code>byte | 32</code>. To clear it, <code>byte &amp; ~32</code>.</p>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>SETBIT key n 0|1</code></td><td>The old bit. Grows the value with zeros if needed</td></tr><tr><td><code>GETBIT key n</code></td><td>The bit. 0 past the end or with no key</td></tr><tr><td><code>BITCOUNT key [start stop [BYTE|BIT]]</code></td><td>Set bits, optionally in part of the value</td></tr><tr><td><code>BITOP AND|OR|XOR target key...</code></td><td>The length of the result, stored in <code>target</code></td></tr><tr><td><code>BITOP NOT target key</code></td><td>The same, with one source</td></tr></tbody></table></div>
+<p>Offsets go from 0 to 2^32 - 1, which makes the largest value 512 MB. <code>BITCOUNT</code> ranges count bytes unless you say <code>BIT</code>, include both ends and allow negatives, so reuse your range function from lesson 3.</p>
+<p>When <code>BITOP</code> gets values of different lengths, treat the short ones as if zeros followed. The result is as long as the longest. If every source is missing, remove the target.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Set and read.</strong> Python’s <code>bytes</code> cannot be changed in place, so work on a <code>bytearray</code> and store the result.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> set_bit(value, number, bit):
+    <span class="s">"""Returns the new value and the bit that was there before."""</span>
+    data = bytearray(value)
+    index, mask = number // 8, 128 &gt;&gt; number % 8
+    <span class="k">if</span> index &gt;= len(data):
+        data.extend(bytes(index + 1 - len(data)))
+    old = 1 <span class="k">if</span> data[index] &amp; mask <span class="k">else</span> 0
+    data[index] = data[index] | mask <span class="k">if</span> bit <span class="k">else</span> data[index] &amp; ~mask
+    <span class="k">return</span> bytes(data), old
+
+value = <span class="s">b""</span>
+<span class="k">for</span> number <span class="k">in</span> (1, 2, 4):
+    value, old = set_bit(value, number, 1)
+    <span class="k">assert</span> old == 0
+<span class="k">assert</span> value == <span class="s">b"h"</span>
+<span class="k">assert</span> set_bit(<span class="s">b"h"</span>, 1, 0) == (<span class="s">b"("</span>, 1)
+<span class="k">assert</span> set_bit(<span class="s">b""</span>, 23, 1) == (<span class="s">b"\x00\x00\x01"</span>, 0)
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Combine.</strong> Make the values equally long first, by adding zeros on the right.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> combine(values, operation):
+    size = max(map(len, values))
+    result, *rest = [v.ljust(size, <span class="s">b"\0"</span>) <span class="k">for</span> v <span class="k">in</span> values]
+    <span class="k">for</span> other <span class="k">in</span> rest:
+        result = bytes(operation(a, b) <span class="k">for</span> a, b <span class="k">in</span> zip(result, other))
+    <span class="k">return</span> result
+
+<span class="k">assert</span> combine([<span class="s">b"\xf0\xff"</span>, <span class="s">b"\x3c"</span>], <span class="k">lambda</span> a, b: a &amp; b) == <span class="s">b"\x30\x00"</span>
+<span class="k">assert</span> combine([<span class="s">b"\xf0\xff"</span>, <span class="s">b"\x3c"</span>], <span class="k">lambda</span> a, b: a | b) == <span class="s">b"\xfc\xff"</span>
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>This handles one byte at a time. The finished server turns each value into one large integer and combines those in a single step, which is much faster in Python.</p>
+<p><strong>Count part of a value.</strong> With <code>BYTE</code>, slice and count. With <code>BIT</code>, the range can begin and end inside a byte, so the bits outside it have to be removed first.</p>
+<h2 id="counting-quickly">Counting quickly</h2>
+<p>Checking bits one at a time is slow. Two better ways:</p>
+<ul><li>A table with the count for each of the 256 possible bytes.</li><li>The processor’s own instruction, which counts 64 bits at once. Python reaches it through <code>int.bit_count()</code>.</li></ul>
+<h2 id="where-people-trip">Where people trip</h2>
+<ul><li>Numbering bits from the right. <code>GET</code> after <code>SETBIT</code> shows the mistake at once.</li><li>Forgetting that one <code>SETBIT</code> at offset 4,000,000,000 reserves 500 MB.</li></ul>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 6
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>How much memory does it take to mark only user 80,000,000?</summary>
+<p>10 MB. The value has to reach that far, and everything before it is zeros. Bitmaps suit numbers that are close together. For a few scattered ones, use another structure.</p>
+</details>
+<details><summary>SETBIT k 7 0 on a missing key: does it create the key?</summary>
+<p>Yes. The value grows to include bit 7, so you get one zero byte.</p>
+</details>
+<details><summary>Why does BITOP AND treat a short value as if zeros followed?</summary>
+<p>Reading a bit past the end gives 0. The combined result should agree with combining the bits one by one, so the missing part counts as zeros.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Use bits to build a Bloom filter: a set that uses very little memory and is sometimes wrong when it says “yes”, but never when it says “no”. You can do it from a client with <code>SETBIT</code> and <code>GETBIT</code>.</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/bits.py">bits.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/data-types/bitmaps/">Bitmaps</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 6</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="06_bits" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="geo.html"><span>Before this</span>Geo</a><a href="streams.html"><span>Next</span>Streams</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#finding-one-bit">Finding one bit</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#counting-quickly">Counting quickly</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

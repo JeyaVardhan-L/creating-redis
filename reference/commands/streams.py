@@ -10,7 +10,8 @@ LAST = (1 << 64) - 1
 
 def parse_id(raw, missing_sequence):
     parts = raw.split(b"-")
-    if len(parts) > 2 or not all(p.isdigit() and int(p) <= LAST for p in parts):
+    if len(parts) > 2 or not all(
+            p.isdigit() and len(p) <= 20 and int(p) <= LAST for p in parts):
         raise ReplyError(BAD_ID)
     return int(parts[0]), int(parts[1]) if len(parts) == 2 else missing_sequence
 

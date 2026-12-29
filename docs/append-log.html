@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 10: Append log · kvlab</title>
+<meta name="description" content="Write down every change, so the data survives a crash.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/append-log.html">
+<meta property="og:title" content="Lesson 10: Append log · kvlab">
+<meta property="og:description" content="Write down every change, so the data survives a crash.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/append-log.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html" aria-current="page"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html" aria-current="page"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Append log</h1>
+<p>Write down every change, so the data survives a crash.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Append each command that changes something to a file, in the same format clients use. At startup, read the file and run the commands again. Appending is fast, and your existing parser can read the result.</p>
+<h2 id="files">Files</h2>
+<p>With <code>--appendonly yes</code>, make a directory inside <code>--dir</code>:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>appendonlydir/
+  appendonly.aof.manifest
+  appendonly.aof.1.base.rdb      a snapshot to start from (lesson 11)
+  appendonly.aof.1.incr.aof      commands since then
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>The manifest is text with one line per file:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>file appendonly.aof.1.incr.aof seq 1 type i
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>Type <code>b</code> is a base and <code>i</code> is an incremental log. You can leave the base out until lesson 11. The names come from <code>--appenddirname</code> and <code>--appendfilename</code>. At startup, follow the manifest instead of guessing names.</p>
+<p><code>CONFIG GET name</code> returns <code>[name, value]</code>. Support <code>appendonly</code>, <code>appenddirname</code>, <code>appendfilename</code> and <code>appendfsync</code>.</p>
+<h2 id="log-what-happened">Log what happened</h2>
+<p>Some commands mean something else when they run a second time. Log their effect:</p>
+<div class="table"><table><thead><tr><th scope="col">Client sent</th><th scope="col">Log</th></tr></thead><tbody><tr><td><code>SET k v EX 10</code></td><td><code>SET k v PXAT &lt;time in ms&gt;</code></td></tr><tr><td><code>XADD s * a 1</code></td><td><code>XADD s &lt;the real ID&gt; a 1</code></td></tr><tr><td><code>BLPOP q 0</code></td><td><code>LPOP q</code>, at the moment it gets an item</td></tr><tr><td><code>SET k v NX</code> that did nothing</td><td>Nothing</td></tr><tr><td>A key expired</td><td><code>DEL k</code></td></tr></tbody></table></div>
+<p>Put a transaction between <code>MULTI</code> and <code>EXEC</code>, so it is replayed whole or not at all.</p>
+<h2 id="expiry-during-replay">Expiry during replay</h2>
+<p>Suppose the log holds <code>SET n 1 PXAT &lt;noon&gt;</code> and <code>INCR n</code>, and you restart after noon. If expiry works as usual during the replay, <code>n</code> dies before the <code>INCR</code>, which then creates a new <code>n</code> with no deadline. A dead key has come back to life.</p>
+<p>So ignore deadlines while replaying. If a key had expired while the server was running, the log contains its <code>DEL</code>. When the replay ends, turn expiry on and the rest sort themselves out.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Log where changes already pass.</strong> Count changes to the data. After each command, compare the count with what it was before. If it moved, append the command, or the version of it that a replay needs.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>client sends        count before   after   written to the log
+SET a 1             0              1       SET a 1
+GET a               1              1       (nothing)
+SET a 2 NX          1              1       (nothing)
+INCR a              1              2       INCR a
+</code></pre></div>
+<p>This is safer than a list of “write commands”, because a write command that did nothing is left out as well.</p>
+<p><strong>Replay with the parser from lesson 1.</strong> Remember the end of the last command that was complete and not inside an open transaction. Everything after that point is the torn part.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> pack(*args):
+    <span class="k">return</span> <span class="s">b"*%d\r\n"</span> % len(args) + <span class="s">b""</span>.join(<span class="s">b"$%d\r\n%s\r\n"</span> % (len(a), a) <span class="k">for</span> a <span class="k">in</span> args)
+
+<span class="k">def</span> take_command(data, at):
+    <span class="s">"""A small parser for this example. Use your own from lesson 1."""</span>
+    end = data.find(<span class="s">b"\r\n"</span>, at)
+    <span class="k">if</span> end &lt; 0:
+        <span class="k">return</span> <span class="k">None</span>
+    count, at, args = int(data[at + 1:end]), end + 2, []
+    <span class="k">for</span> _ <span class="k">in</span> range(count):
+        end = data.find(<span class="s">b"\r\n"</span>, at)
+        <span class="k">if</span> end &lt; 0:
+            <span class="k">return</span> <span class="k">None</span>
+        size, at = int(data[at + 1:end]), end + 2
+        <span class="k">if</span> len(data) &lt; at + size + 2:
+            <span class="k">return</span> <span class="k">None</span>
+        args.append(data[at:at + size])
+        at += size + 2
+    <span class="k">return</span> args, at
+
+<span class="k">def</span> replay(data, run):
+    at = good = 0
+    inside = <span class="k">False</span>
+    <span class="k">while</span> (found := take_command(data, at)) <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        args, at = found
+        run(args)
+        <span class="k">if</span> args[0] == <span class="s">b"MULTI"</span>:
+            inside = <span class="k">True</span>
+        <span class="k">elif</span> args[0] == <span class="s">b"EXEC"</span>:
+            inside = <span class="k">False</span>
+        <span class="k">if</span> <span class="k">not</span> inside:
+            good = at
+    <span class="k">return</span> good                   <span class="c"># cut the file to this length</span>
+
+complete = pack(<span class="s">b"SET"</span>, <span class="s">b"a"</span>, <span class="s">b"1"</span>)
+torn = pack(<span class="s">b"MULTI"</span>) + pack(<span class="s">b"SET"</span>, <span class="s">b"a"</span>, <span class="s">b"2"</span>) + pack(<span class="s">b"SET"</span>, <span class="s">b"b"</span>, <span class="s">b"1"</span>)[:-4]
+seen = []
+<span class="k">assert</span> replay(complete, seen.append) == len(complete)
+<span class="k">assert</span> replay(complete + torn, seen.append) == len(complete)
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><code>run</code> should be your normal dispatch function with a session of its own. Then <code>MULTI</code> queues as usual, and the unfinished transaction never runs.</p>
+<p><strong>Do not log during a replay.</strong> Otherwise the file doubles at every start.</p>
+<p><strong>Open the file without a buffer.</strong> Many languages keep written data in your program’s own memory for a while, and a crash loses it. In Python, <code>open(path, "ab", buffering=0)</code> hands each write to the operating system at once.</p>
+<h2 id="how-safe-is-a-write">How safe is a write?</h2>
+<p>Writing to a file puts data in the operating system’s memory. If your program crashes, it is safe. If the power fails, it may not be. <code>fsync</code> forces it to disk, and is slow. <code>--appendfsync</code> lets the user choose:</p>
+<div class="table"><table><thead><tr><th scope="col">Value</th><th scope="col">You can lose</th></tr></thead><tbody><tr><td><code>always</code></td><td>Very little: each write is synced</td></tr><tr><td><code>everysec</code> (default)</td><td>About one second</td></tr><tr><td><code>no</code></td><td>Whatever the system had not written yet</td></tr></tbody></table></div>
+<h2 id="a-torn-last-write">A torn last write</h2>
+<p>A crash can leave half a command at the end. On loading, cut the file back to the last complete command, or to before an unfinished <code>MULTI</code>, and say so. Do cut it: if you only skip the piece, your next append lands right after it and ruins the file.</p>
+<h2 id="check">Check</h2>
+<p>The tests kill your server without warning, then start it again.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 10
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>Why log the command after running it, and not before?</summary>
+<p>Only afterwards do you know whether it changed anything, and which ID or item was chosen. The price is a tiny window in which the change is in memory and not in the log. The client has not had its reply at that point, so it was not promised anything.</p>
+</details>
+<details><summary>The server was killed, not the machine. With appendfsync no, is the last write lost?</summary>
+<p>No. The operating system already has it and will write it to disk. <code>fsync</code> protects against the whole machine stopping.</p>
+</details>
+<details><summary>Why does the log use SET with a clock time instead of the seconds left?</summary>
+<p>“Ten more seconds” depends on when it is read. After an hour of downtime, the key would live for ten seconds again. A clock time means the same thing whenever it is read.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>The log grows forever, even if one counter changes all day. Add <code>BGREWRITEAOF</code>: write a snapshot as a new base, start an empty log, and then replace the manifest. Which step decides that the new files count? What happens if you crash just before it, or just after?</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/aof.py">aof.py</a>, and <code>propagate</code> in <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/server.py">server.py</a>. Manual: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/">Persistence</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 10</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="10_append_log" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="pubsub.html"><span>Before this</span>Pub/sub</a><a href="snapshots.html"><span>Next</span>Snapshots</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#files">Files</a></li><li><a href="#log-what-happened">Log what happened</a></li><li><a href="#expiry-during-replay">Expiry during replay</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#how-safe-is-a-write">How safe is a write?</a></li><li><a href="#a-torn-last-write">A torn last write</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

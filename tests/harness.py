@@ -8,6 +8,7 @@ import shlex
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -112,6 +113,8 @@ class Program:
         self.port = port or free_port()
         command = shlex.split(os.environ.get("KVLAB_SERVER", "python workspace/main.py"),
                               posix=os.name != "nt")
+        if command[0] == "python":     # some systems only have python3
+            command[0] = sys.executable
         command[0] = shutil.which(command[0]) or command[0]
         self.output = tempfile.TemporaryFile()
         self.process = subprocess.Popen(

@@ -9,7 +9,8 @@ from ..protocol import ReplyError
 COMMANDS = {}
 SYNTAX = "ERR syntax error"
 NOT_INTEGER = "ERR value is not an integer or out of range"
-_INTEGER = re.compile(rb"-?(0|[1-9][0-9]*)")
+# At most 19 digits: Python refuses to convert extremely long ones.
+_INTEGER = re.compile(rb"0|-?[1-9][0-9]{0,18}")
 INT64_MIN, INT64_MAX = -(1 << 63), (1 << 63) - 1
 
 
@@ -35,7 +36,7 @@ def command(name, arity, write=False, no_multi=False):
 
 
 def integer(raw, error=NOT_INTEGER) -> int:
-    # int() would also take " 1", "+1" and "1_000". Redis does not.
+    # int() would also take " 1", "+1", "-0" and "1_000". Redis does not.
     if not _INTEGER.fullmatch(raw) or not INT64_MIN <= int(raw) <= INT64_MAX:
         raise ReplyError(error)
     return int(raw)

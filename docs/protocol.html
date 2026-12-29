@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 1: Protocol · kvlab</title>
+<meta name="description" content="Build a server that accepts connections, understands commands and answers PING and ECHO.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/protocol.html">
+<meta property="og:title" content="Lesson 1: Protocol · kvlab">
+<meta property="og:description" content="Build a server that accepts connections, understands commands and answers PING and ECHO.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/protocol.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html" aria-current="page"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html" aria-current="page"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Protocol</h1>
+<p>Build a server that accepts connections, understands commands and answers <code>PING</code> and <code>ECHO</code>.</p>
+<h2 id="the-idea">The idea</h2>
+<p>TCP gives you a stream of bytes in order. It does not keep your messages apart. If a client sends two commands, you may receive them in one read, or receive the first and half of the second. Every protocol on top of TCP therefore needs framing: a rule that says where a message ends.</p>
+<p>Redis’s protocol, RESP, frames by announcing sizes. The first byte gives the type:</p>
+<div class="table"><table><thead><tr><th scope="col">First byte</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody><tr><td><code>+</code></td><td>Short status</td><td><code>+PONG\r\n</code></td></tr><tr><td><code>-</code></td><td>Error</td><td><code>-ERR no such thing\r\n</code></td></tr><tr><td><code>:</code></td><td>Integer</td><td><code>:42\r\n</code></td></tr><tr><td><code>$</code></td><td>Bytes, with their length first</td><td><code>$3\r\nabc\r\n</code></td></tr><tr><td><code>*</code></td><td>Array, with its item count first</td><td><code>*2\r\n</code> then two values</td></tr></tbody></table></div>
+<p>A length of <code>-1</code> means “nothing”: <code>$-1\r\n</code> is a missing value and <code>*-1\r\n</code> a missing array. A client sends each command as an array of <code>$</code> values, so <code>ECHO hi</code> travels as:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>*2\r\n$4\r\nECHO\r\n$2\r\nhi\r\n
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>Because the length comes first, the content can hold any byte, including <code>\r\n</code>.</p>
+<h2 id="a-command-byte-by-byte">A command, byte by byte</h2>
+<p>Here is <code>ECHO hi</code> again with every piece named:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>*2\r\n        an array of 2 values follows
+$4\r\n        the first value is 4 bytes long
+ECHO\r\n      those 4 bytes, then the terminator
+$2\r\n        the second value is 2 bytes long
+hi\r\n        those 2 bytes, then the terminator
+</code></pre></div>
+<p>The reply is a single value: <code>$2\r\nhi\r\n</code>.</p>
+<p>Now suppose the network delivers this in two parts, and the first ends in the middle:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>read 1:  *2\r\n$4\r\nECHO\r\n$2\r      not a whole command yet: keep it, reply to nothing
+read 2:  \nhi\r\n*1\r\n$4\r\nPING\r\n   now two commands are complete: answer both, in order
+</code></pre></div>
+<p>A server that handles only “one read, one command” fails on both reads. Yours needs to handle both without treating either as special.</p>
+<h2 id="build-it">Build it</h2>
+<ol><li>Listen on <code>127.0.0.1</code> at the port given by <code>--port</code>.</li><li>Keep a buffer for each connection. Add what arrives to it.</li><li>Write a parser that takes the buffer and returns either a command and where it ended, or “not complete yet”.</li><li>After each read, run commands until the parser says “not complete yet”.</li><li>Serve many clients at once.</li></ol>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>PING</code></td><td><code>PONG</code> as a status</td></tr><tr><td><code>PING text</code></td><td><code>text</code> as bytes</td></tr><tr><td><code>ECHO text</code></td><td><code>text</code> as bytes</td></tr><tr><td>Anything unknown</td><td>An error starting <code>ERR unknown command</code></td></tr><tr><td>Wrong argument count</td><td>An error starting <code>ERR wrong number of arguments</code></td></tr></tbody></table></div>
+<p>Command names ignore case. After an error the connection stays open.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Start with replies.</strong> They are easier than commands. Give statuses and errors their own small types, so they are not mistaken for ordinary data.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">class</span> Status(str):
+    <span class="s">"""A short status, such as OK."""</span>
+
+<span class="k">class</span> Error(str):
+    <span class="s">"""A message starting with an error code."""</span>
+
+<span class="k">def</span> encode(value):
+    <span class="k">if</span> value <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> <span class="s">b"$-1\r\n"</span>
+    <span class="k">if</span> isinstance(value, Status):
+        <span class="k">return</span> <span class="s">b"+%s\r\n"</span> % value.encode()
+    <span class="k">if</span> isinstance(value, Error):
+        <span class="k">return</span> <span class="s">b"-%s\r\n"</span> % value.encode()
+    <span class="k">if</span> isinstance(value, int):
+        <span class="k">return</span> <span class="s">b":%d\r\n"</span> % value
+    <span class="k">if</span> isinstance(value, bytes):
+        <span class="k">return</span> <span class="s">b"$%d\r\n%s\r\n"</span> % (len(value), value)
+    <span class="k">return</span> <span class="s">b"*%d\r\n"</span> % len(value) + <span class="s">b""</span>.join(encode(v) <span class="k">for</span> v <span class="k">in</span> value)
+
+<span class="k">assert</span> encode(Status(<span class="s">"PONG"</span>)) == <span class="s">b"+PONG\r\n"</span>
+<span class="k">assert</span> encode([<span class="s">b"a"</span>, 7, <span class="k">None</span>]) == <span class="s">b"*3\r\n$1\r\na\r\n:7\r\n$-1\r\n"</span>
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Then the parser.</strong> It never waits and never changes the buffer. It looks at what is there and either reports a whole command with its size, or returns <code>None</code>.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> read_number(buffer, at):
+    <span class="s">"""The number on the line starting at `at`, and where the next line starts."""</span>
+    end = buffer.find(<span class="s">b"\r\n"</span>, at)
+    <span class="k">if</span> end &lt; 0:
+        <span class="k">return</span> <span class="k">None</span>
+    <span class="k">return</span> int(buffer[at:end]), end + 2
+
+<span class="k">def</span> take_command(buffer):
+    <span class="k">if</span> <span class="k">not</span> buffer:
+        <span class="k">return</span> <span class="k">None</span>
+    <span class="k">if</span> buffer[:1] != <span class="s">b"*"</span>:
+        <span class="k">raise</span> ValueError(<span class="s">"a command must be an array"</span>)
+    header = read_number(buffer, 1)
+    <span class="k">if</span> header <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> <span class="k">None</span>
+    count, at = header
+    args = []
+    <span class="k">for</span> _ <span class="k">in</span> range(count):
+        <span class="k">if</span> at &gt;= len(buffer):
+            <span class="k">return</span> <span class="k">None</span>
+        header = read_number(buffer, at + 1)      <span class="c"># skip the "$"</span>
+        <span class="k">if</span> header <span class="k">is</span> <span class="k">None</span>:
+            <span class="k">return</span> <span class="k">None</span>
+        size, at = header
+        <span class="k">if</span> len(buffer) &lt; at + size + 2:
+            <span class="k">return</span> <span class="k">None</span>
+        args.append(bytes(buffer[at:at + size]))
+        at += size + 2
+    <span class="k">return</span> args, at
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Test it at every possible cut.</strong> This loop is worth more than a dozen hand-written cases.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code>whole = <span class="s">b"*2\r\n$4\r\nECHO\r\n$2\r\nhi\r\n"</span>
+<span class="k">for</span> cut <span class="k">in</span> range(len(whole)):
+    <span class="k">assert</span> take_command(whole[:cut]) <span class="k">is</span> <span class="k">None</span>
+<span class="k">assert</span> take_command(whole) == ([<span class="s">b"ECHO"</span>, <span class="s">b"hi"</span>], len(whole))
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Connect it to a socket.</strong> One object per client owns one buffer. The <code>while</code> loop is what makes many commands in one packet work.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> asyncio
+
+<span class="k">def</span> run(args):
+    name = args[0].upper()
+    <span class="k">if</span> name == <span class="s">b"PING"</span>:
+        <span class="k">return</span> args[1] <span class="k">if</span> len(args) &gt; 1 <span class="k">else</span> Status(<span class="s">"PONG"</span>)
+    <span class="k">if</span> name == <span class="s">b"ECHO"</span> <span class="k">and</span> len(args) == 2:
+        <span class="k">return</span> args[1]
+    <span class="k">return</span> Error(<span class="s">"ERR unknown command"</span>)       <span class="c"># argument counts are left to you</span>
+
+<span class="k">class</span> Connection(asyncio.Protocol):
+    <span class="k">def</span> connection_made(self, transport):
+        self.transport = transport
+        self.buffer = bytearray()
+
+    <span class="k">def</span> data_received(self, data):
+        self.buffer += data
+        <span class="k">while</span> (found := take_command(self.buffer)) <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+            args, used = found
+            <span class="k">del</span> self.buffer[:used]
+            self.transport.write(encode(run(args)))
+
+<span class="k">async</span> <span class="k">def</span> main(port):
+    loop = asyncio.get_running_loop()
+    server = <span class="k">await</span> loop.create_server(Connection, <span class="s">"127.0.0.1"</span>, port)
+    <span class="k">await</span> server.serve_forever()
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>Call it with <code>asyncio.run(main(options.port))</code> from the starter file. What is missing is up to you: the argument count check, limits on the announced sizes, and what to do when <code>take_command</code> raises.</p>
+<p><strong>Replace the <code>if</code> chain early.</strong> By lesson 13 there are more than 60 commands. A dictionary from name to function, with the number of arguments each one accepts, keeps <code>run</code> short and gives you both error messages in one place.</p>
+<h2 id="one-thread-is-enough">One thread is enough</h2>
+<p>Redis runs commands on a single thread. An event loop asks the operating system which sockets have data, handles those, and asks again. Commands work on memory and finish in microseconds, so clients hardly notice each other.</p>
+<p>The gain is that a command never sees another one half done, and you need no locks. Lessons 3 and 8 depend on that, so choose an event loop over a thread per client. In Python that is <code>asyncio</code>; an <code>asyncio.Protocol</code> class fits well because it hands you bytes as they arrive.</p>
+<h2 id="where-people-trip">Where people trip</h2>
+<ul><li>Treating one read as one command. It works by hand and fails under load.</li><li>Searching for <code>\r\n</code> to find the end of a value. Use the length.</li><li>Decoding input to text. Keys and values are bytes.</li><li>Trusting the announced length. Set limits, or one client can make you reserve all your memory.</li></ul>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 1
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>Why can the parser not just split the input on line breaks?</summary>
+<p>A value may contain <code>\r\n</code> itself. Splitting would cut that value in two. The announced length says exactly how many bytes to take, whatever they are.</p>
+</details>
+<details><summary>A client sends 500 commands in one packet. Does the server need to send 500 packets back?</summary>
+<p>No. It has to send 500 replies in the same order, and they may share packets. Sending many commands without waiting for each reply is called pipelining. It is fast because the client pays for one round trip instead of 500.</p>
+</details>
+<details><summary>What should happen after bytes that are not valid RESP?</summary>
+<p>Send an error and close the connection. Once framing is lost you cannot know where the next command starts, and guessing could run part of a value as a command.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Accept plain text lines as well, so <code>telnet localhost 6379</code> works. Then measure: how many <code>PING</code>s a second can you answer one at a time, and how many when a client sends 100 together?</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/protocol.py">protocol.py</a>, and <code>Connection</code> in <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/server.py">server.py</a>. Specification: <a href="https://redis.io/docs/latest/develop/reference/protocol-spec/">RESP</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 1</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="01_protocol" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="start.html"><span>Before this</span>Start here</a><a href="strings.html"><span>Next</span>Strings</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#a-command-byte-by-byte">A command, byte by byte</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#one-thread-is-enough">One thread is enough</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

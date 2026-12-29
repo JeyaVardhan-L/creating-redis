@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 7: Streams · kvlab</title>
+<meta name="description" content="Keep a log of events that many readers can follow, each at its own pace.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/streams.html">
+<meta property="og:title" content="Lesson 7: Streams · kvlab">
+<meta property="og:description" content="Keep a log of events that many readers can follow, each at its own pace.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/streams.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html" aria-current="page"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html" aria-current="page"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Streams</h1>
+<p>Keep a log of events that many readers can follow, each at its own pace.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Popping from a list removes the item, so only one reader gets it. A stream keeps its entries. Each reader remembers the ID of the last entry it saw and asks for what came after.</p>
+<p>An ID is two numbers, <code>milliseconds-sequence</code>. IDs in a stream always rise. That one rule means the log is sorted by construction: adding goes at the end, and finding a position is a binary search.</p>
+<p>Store an ID as a pair of integers and compare pairs. Compared as text, <code>9-0</code> would come after <code>10-0</code>.</p>
+<h2 id="one-log-two-readers">One log, two readers</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>stream   5-1   5-2   7-0   9-3
+                ^            ^
+             reader A      reader B
+             saw 5-2       saw 9-3
+
+XREAD STREAMS log 5-2   gives A   7-0 and 9-3
+XREAD STREAMS log 9-3   gives B   nothing yet
+</code></pre></div>
+<p>The server stores nothing about A or B. Each keeps its own place. A reader can start again from 0 at any time, and a new one can join without anyone noticing.</p>
+<h2 id="choosing-ids">Choosing IDs</h2>
+<div class="table"><table><thead><tr><th scope="col">Client sends</th><th scope="col">You store</th></tr></thead><tbody><tr><td><code>5-3</code></td><td><code>5-3</code>, if it is above the last ID. Otherwise an error</td></tr><tr><td><code>5-*</code></td><td>The next free sequence in millisecond 5</td></tr><tr><td><code>*</code></td><td>The current time and the next free sequence</td></tr></tbody></table></div>
+<p>The next sequence is the last one plus 1 if the millisecond is the same, and 0 if it is new. <code>0-0</code> is never valid, so <code>0-*</code> on a new stream gives <code>0-1</code>. You get that for free if an empty stream’s last ID is <code>0-0</code>.</p>
+<p>Clocks can jump back. For <code>*</code>, use the larger of the current time and the last entry’s time.</p>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>XADD key id field value...</code></td><td>The ID that was stored</td></tr><tr><td><code>XLEN key</code></td><td>Number of entries</td></tr><tr><td><code>XRANGE key from to [COUNT n]</code></td><td>Entries as <code>[id, [field, value...]]</code>, both ends included</td></tr><tr><td><code>XREAD [COUNT n] [BLOCK ms] STREAMS key... id...</code></td><td>For each stream with news, <code>[key, entries]</code></td></tr></tbody></table></div>
+<p>In <code>XRANGE</code>, <code>-</code> and <code>+</code> mean the lowest and highest ID, and <code>(</code> before an ID leaves it out. A bare <code>7</code> means <code>7-0</code> as a start and “all of 7” as an end.</p>
+<p><code>XREAD</code> returns entries strictly after the ID given. All the keys come first and then all the IDs. With no news it returns a null array.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Turn IDs into pairs at once.</strong> Python compares tuples from left to right, which is just the order you need.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code>LARGEST = 2**64 - 1
+
+<span class="k">def</span> read_id(text, sequence_if_missing):
+    parts = text.split(<span class="s">b"-"</span>)
+    <span class="k">if</span> len(parts) &gt; 2 <span class="k">or</span> <span class="k">not</span> all(p.isdigit() <span class="k">and</span> len(p) &lt;= 20 <span class="k">for</span> p <span class="k">in</span> parts):
+        <span class="k">raise</span> ValueError(<span class="s">"ERR Invalid stream ID specified as stream command argument"</span>)
+    first = int(parts[0])
+    <span class="k">return</span> first, int(parts[1]) <span class="k">if</span> len(parts) == 2 <span class="k">else</span> sequence_if_missing
+
+<span class="k">assert</span> read_id(<span class="s">b"9-0"</span>, 0) &lt; read_id(<span class="s">b"10-0"</span>, 0)
+<span class="k">assert</span> read_id(<span class="s">b"7"</span>, 0) == (7, 0)
+<span class="k">assert</span> read_id(<span class="s">b"7"</span>, LARGEST) == (7, LARGEST)
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Choose the next ID in one function.</strong> Pass in the last ID and the time, so you can test it without a clock.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> next_id(text, last, now):
+    <span class="k">if</span> text == <span class="s">b"*"</span>:
+        first = max(now, last[0])
+    <span class="k">elif</span> text.endswith(<span class="s">b"-*"</span>):
+        first = int(text[:-2])
+    <span class="k">else</span>:
+        new = read_id(text, 0)
+        <span class="k">if</span> new == (0, 0):
+            <span class="k">raise</span> ValueError(<span class="s">"must be greater than 0-0"</span>)
+        <span class="k">if</span> new &lt;= last:
+            <span class="k">raise</span> ValueError(<span class="s">"is equal or smaller than the last ID"</span>)
+        <span class="k">return</span> new
+    <span class="k">if</span> first &lt; last[0]:
+        <span class="k">raise</span> ValueError(<span class="s">"is equal or smaller than the last ID"</span>)
+    <span class="k">return</span> first, last[1] + 1 <span class="k">if</span> first == last[0] <span class="k">else</span> 0
+
+<span class="k">assert</span> next_id(<span class="s">b"0-*"</span>, (0, 0), now=0) == (0, 1)
+<span class="k">assert</span> next_id(<span class="s">b"5-*"</span>, (5, 2), now=0) == (5, 3)
+<span class="k">assert</span> next_id(<span class="s">b"6-*"</span>, (5, 2), now=0) == (6, 0)
+<span class="k">assert</span> next_id(<span class="s">b"*"</span>, (900, 4), now=800) == (900, 5)     <span class="c"># the clock went back</span>
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Find a range by halving.</strong> IDs only rise, so the list is already sorted.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">from</span> bisect <span class="k">import</span> bisect_left, bisect_right
+
+ids = [(5, 1), (5, 2), (7, 0), (9, 3)]
+low = bisect_left(ids, read_id(<span class="s">b"5"</span>, 0))
+high = bisect_right(ids, read_id(<span class="s">b"7"</span>, LARGEST))
+<span class="k">assert</span> ids[low:high] == [(5, 1), (5, 2), (7, 0)]        <span class="c"># XRANGE log 5 7</span>
+<span class="k">assert</span> ids[bisect_right(ids, (7, 0)):] == [(9, 3)]      <span class="c"># XREAD after 7-0</span>
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><code>XRANGE</code> includes its start, so it uses <code>bisect_left</code>. <code>XREAD</code> leaves it out, so it uses <code>bisect_right</code>.</p>
+<p><strong>Check before you create.</strong> <code>XADD new 0-0 a 1</code> must fail without leaving an empty stream behind.</p>
+<h2 id="waiting-for-entries">Waiting for entries</h2>
+<p><code>XREAD BLOCK</code> can reuse the waiting from lesson 3, with two differences:</p>
+<ul><li>Reading takes nothing away, so one new entry answers every waiting reader.</li><li><code>$</code> means “after whatever is last now”. Work it out once, when the command arrives. If you work it out again on waking, the new entry is already the last one and the reader sees nothing.</li></ul>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 7
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>Why have a sequence number at all?</summary>
+<p>Many entries can arrive in the same millisecond. The sequence keeps their IDs different and in order.</p>
+</details>
+<details><summary>Can the server insert a late entry between two old ones?</summary>
+<p>No. A reader that has already passed that point would never see it. Refusing keeps the promise that “after the last ID I saw” covers everything new.</p>
+</details>
+<details><summary>When would you choose a list instead of a stream?</summary>
+<p>When each job should go to one worker and then disappear. When several readers need the same entries, or you want to read old ones again, use a stream.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>A reader that uses <code>$</code> for every call can miss entries that arrive between two calls. Write a small client that never misses one. Then read about consumer groups, which share one stream between several workers.</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/streams.py">streams.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/data-types/streams/">Streams</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 7</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="07_streams" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="bits.html"><span>Before this</span>Bits</a><a href="transactions.html"><span>Next</span>Transactions</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#one-log-two-readers">One log, two readers</a></li><li><a href="#choosing-ids">Choosing IDs</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#waiting-for-entries">Waiting for entries</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

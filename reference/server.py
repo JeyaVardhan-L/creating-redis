@@ -1,6 +1,7 @@
 """Connections, command dispatch, blocking, and the path every write takes."""
 import asyncio
 import itertools
+import traceback
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -49,7 +50,8 @@ class Session:
 class Waiter:
     def __init__(self, server, conn, block):
         self.server, self.conn, self.block = server, conn, block
-        for key in block.keys:
+        self.keys = set(block.keys)   # BLPOP may name one key twice
+        for key in self.keys:
             server.waiters.setdefault(key, []).append(self)
         self.timer = None
         if block.timeout is not None:
@@ -59,7 +61,7 @@ class Waiter:
     def cancel(self):
         if self.timer:
             self.timer.cancel()
-        for key in set(self.block.keys):
+        for key in self.keys:
             queue = self.server.waiters[key]
             queue[:] = [w for w in queue if w is not self]
             if not queue:
@@ -109,7 +111,11 @@ class Connection(asyncio.Protocol):
         del self.buffer[:pos]
 
     def handle(self, args):
-        reply = self.server.dispatch(self.session, args)
+        try:
+            reply = self.server.dispatch(self.session, args)
+        except Exception:         # our bug: report it, and keep serving everyone
+            traceback.print_exc()
+            reply = ReplyError("ERR internal error")
         if isinstance(reply, Block):
             self.waiter = Waiter(self.server, self, reply)
             return

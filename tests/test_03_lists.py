@@ -68,6 +68,15 @@ class Lists(Lesson):
         self.c("RPUSH", "q", "precious")
         self.assertEqual(self.c("LPOP", "q"), b"precious")
 
+    def test_naming_a_key_twice_takes_one_item(self):
+        other = self.client()
+        other.send("BLPOP", "q", "q", 0)
+        time.sleep(0.1)
+        self.c("RPUSH", "q", "a", "b")
+        self.assertEqual(other.read(), [b"q", b"a"])
+        self.assertTrue(other.silent())
+        self.assertEqual(self.c("LRANGE", "q", 0, -1), [b"b"])
+
     def test_commands_behind_a_blocked_one_wait_their_turn(self):
         other = self.client()
         other.send_raw(pack("BLPOP", "q", 0) + pack("ECHO", "after"))

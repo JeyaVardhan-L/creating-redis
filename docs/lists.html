@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 3: Lists · kvlab</title>
+<meta name="description" content="Add ordered lists, and let a client wait until one has something in it.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/lists.html">
+<meta property="og:title" content="Lesson 3: Lists · kvlab">
+<meta property="og:description" content="Add ordered lists, and let a client wait until one has something in it.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/lists.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html" aria-current="page"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html" aria-current="page"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Lists</h1>
+<p>Add ordered lists, and let a client wait until one has something in it.</p>
+<h2 id="the-idea">The idea</h2>
+<p>A Redis list is used mostly as a queue: push at one end, pop at the other. Pick a structure that is fast at both ends. An array is slow at the front, because removing the first item moves all the rest. Python’s <code>collections.deque</code> is a good fit.</p>
+<p>The new problem is waiting. A worker that pops from an empty queue would have to ask again and again. <code>BLPOP</code> lets it ask once and hear back when an item arrives. The client waits but the server must not: with one thread, sleeping inside a command would freeze everybody.</p>
+<p>So a blocked client is only a note: “client 7 wants something from <code>jobs</code>”. The command returns without replying. When a push changes <code>jobs</code>, look at the notes for that key and answer the client that has waited longest.</p>
+<h2 id="following-one-blocked-client">Following one blocked client</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>client A                 server                                client B
+BLPOP jobs 0   ------&gt;   jobs is empty
+                         note: jobs -&gt; [A]
+                         (serves other clients)
+                                                    &lt;------    RPUSH jobs x y
+                         jobs = [x, y]
+                                                    ------&gt;    2
+                         A is waiting, so give it x
+[jobs, x]      &lt;------   jobs = [y], note removed
+</code></pre></div>
+<p>B is told 2, the length right after its push. A gets the first item. At no point did the server stop to wait.</p>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>RPUSH key v...</code>, <code>LPUSH key v...</code></td><td>The new length</td></tr><tr><td><code>LRANGE key start stop</code></td><td>The items. Both ends are included</td></tr><tr><td><code>LLEN key</code></td><td>The length, or 0</td></tr><tr><td><code>LPOP key</code>, <code>RPOP key</code></td><td>One item, or null</td></tr><tr><td><code>LPOP key n</code></td><td>An array of up to n items</td></tr><tr><td><code>BLPOP key... seconds</code>, <code>BRPOP</code></td><td><code>[key, item]</code>, or a null array on timeout</td></tr></tbody></table></div>
+<p>Details to match:</p>
+<ul><li><code>LPUSH q b a</code> leaves <code>a</code> in front, since values go in one by one.</li><li>Negative positions count from the end: -1 is the last item. Ranges that go too far are cut short, not refused.</li><li>A list that becomes empty stops existing.</li><li>A command on the wrong type gives an error starting <code>WRONGTYPE</code>.</li><li>A timeout of 0 waits forever, and fractions are allowed.</li><li><code>BLPOP</code> takes from the first of its keys that has an item.</li></ul>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Turn ranges into positions once.</strong> Python slices leave out the end and Redis ranges include it, so the last position gets one added.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> positions(start, stop, size):
+    <span class="k">if</span> start &lt; 0:
+        start = max(start + size, 0)
+    <span class="k">if</span> stop &lt; 0:
+        stop += size
+    stop = min(stop, size - 1)
+    <span class="k">if</span> start &gt; stop:
+        <span class="k">return</span> 0, 0
+    <span class="k">return</span> start, stop + 1
+
+letters = <span class="s">"abcde"</span>
+<span class="k">for</span> start, stop, expected <span class="k">in</span> [(0, -1, <span class="s">"abcde"</span>), (-2, -1, <span class="s">"de"</span>), (1, 99, <span class="s">"bcde"</span>), (3, 1, <span class="s">""</span>), (0, -9, <span class="s">""</span>)]:
+    low, high = positions(start, stop, len(letters))
+    <span class="k">assert</span> letters[low:high] == expected
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Keep the notes in order.</strong> For each key, hold the waiting clients oldest first. One client may wait on several keys, so serving it must clear all its notes.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">from</span> collections <span class="k">import</span> deque
+
+<span class="k">class</span> WaitingRoom:
+    <span class="k">def</span> __init__(self):
+        self.by_key = {}
+
+    <span class="k">def</span> add(self, client, keys):
+        <span class="k">for</span> key <span class="k">in</span> set(keys):                 <span class="c"># the same key may be named twice</span>
+            self.by_key.setdefault(key, []).append(client)
+
+    <span class="k">def</span> remove(self, client):
+        <span class="k">for</span> key <span class="k">in</span> list(self.by_key):
+            <span class="k">if</span> client <span class="k">in</span> self.by_key[key]:
+                self.by_key[key].remove(client)
+            <span class="k">if</span> <span class="k">not</span> self.by_key[key]:
+                <span class="k">del</span> self.by_key[key]
+
+    <span class="k">def</span> serve(self, key, items):
+        <span class="s">"""Hand out items while there are both items and clients."""</span>
+        served = []
+        <span class="k">while</span> items <span class="k">and</span> key <span class="k">in</span> self.by_key:
+            client = self.by_key[key][0]
+            self.remove(client)
+            served.append((client, items.popleft()))
+        <span class="k">return</span> served
+
+room = WaitingRoom()
+room.add(<span class="s">"A"</span>, [<span class="s">"jobs"</span>, <span class="s">"mail"</span>])
+room.add(<span class="s">"B"</span>, [<span class="s">"jobs"</span>])
+<span class="k">assert</span> room.serve(<span class="s">"jobs"</span>, deque([1, 2, 3])) == [(<span class="s">"A"</span>, 1), (<span class="s">"B"</span>, 2)]
+<span class="k">assert</span> room.by_key == {}                      <span class="c"># A no longer waits on "mail"</span>
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Give blocking commands a way to say “not yet”.</strong> A normal command returns its reply. Let a blocking one return a special object holding the keys, the time limit and a function that tries again. The code that writes replies sees the object, writes nothing and stores the note. Streams use the same object in lesson 7, and <code>WAIT</code> uses it in lesson 12.</p>
+<p><strong>Add the timeout last.</strong> With <code>asyncio</code>, <code>loop.call_later(seconds, give_up)</code> returns a handle. Cancel it when the client is served. In <code>give_up</code>, remove the notes first and then send the null array.</p>
+<h2 id="serving-blocked-clients">Serving blocked clients</h2>
+<ol><li>Run the push, including all its values.</li><li>Reply to the pusher with the length at that moment.</li><li>While the list has items and somebody waits, give the oldest waiter one.</li></ol>
+<p>Each waiter needs to be removed in three cases: it was served, it timed out, or it disconnected. The third is easy to miss. An item handed to a closed connection is lost.</p>
+<p>A blocked client may already have sent its next command. Leave that in the buffer until the block ends, so replies keep their order.</p>
+<h2 id="where-people-trip">Where people trip</h2>
+<ul><li>Putting a waiter under two keys and removing it from only one.</li><li>Writing the range arithmetic several times. Write one function that turns <code>start stop</code> into real positions; sorted sets and bit counts use it too.</li></ul>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 3
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>Three clients are blocked on one key and somebody pushes one item. Who gets it?</summary>
+<p>The one that has waited longest. The others stay blocked, and they see nothing.</p>
+</details>
+<details><summary>Why reply to the pusher before serving the waiting clients?</summary>
+<p>The order of the two replies does not matter much, since they go to different clients. What matters is the number: the length is measured after the push and before anything is handed out. <code>RPUSH</code> on an empty list with one waiting client therefore returns 1, not 0.</p>
+</details>
+<details><summary>A client sends BLPOP and then GET without waiting. When is GET answered?</summary>
+<p>After <code>BLPOP</code> is. Replies carry no labels, so a client can only match them to its commands by order.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>With <code>BLPOP</code>, a worker that crashes after popping loses the item. Look up <code>BLMOVE</code>, and add it. What would clean up the items a crashed worker leaves behind?</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/lists.py">lists.py</a>, and <code>Block</code> and <code>Waiter</code> in <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/server.py">server.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/data-types/lists/">Lists</a>, <a href="https://redis.io/docs/latest/commands/blpop/">BLPOP</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 3</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="03_lists" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="strings.html"><span>Before this</span>Strings</a><a href="sorted-sets.html"><span>Next</span>Sorted sets</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#following-one-blocked-client">Following one blocked client</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#serving-blocked-clients">Serving blocked clients</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

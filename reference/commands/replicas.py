@@ -26,7 +26,8 @@ def psync(server, session, args):
     # Take the snapshot first: it may drop expired keys, which moves the offset.
     snapshot = rdb.dump(server.keys)
     header = f"+FULLRESYNC {server.repl.id} {server.repl.offset}\r\n${len(snapshot)}\r\n"
-    server.repl.replicas.append(session.conn)
+    if session.conn not in server.repl.replicas:
+        server.repl.replicas.append(session.conn)
     return Raw(header.encode() + snapshot)
 
 

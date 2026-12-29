@@ -37,6 +37,58 @@ A replica does not answer the writes it receives. There is one exception: on `RE
 - `WAIT n ms`: wait until `n` replicas have this client's last write, or time runs out. Reply with how many have it.
 - Reconnect when the master goes away.
 
+## Counting offsets
+
+After a full sync at offset 0, the master sends three commands:
+
+```text
+bytes on the wire              size    replica's count after it
+REPLCONF GETACK *              37      37     answers ACK 0
+PING                           14      51
+SET k v                        27      78
+REPLCONF GETACK *              37      115    answers ACK 78
+```
+
+The first answer is 0, because the request is counted only after it has been answered. The second is 78: everything before that request, including the first `GETACK`.
+
+You can check the sizes yourself:
+
+```python
+def pack(*args):
+    return b"*%d\r\n" % len(args) + b"".join(b"$%d\r\n%s\r\n" % (len(a), a) for a in args)
+
+assert len(pack(b"REPLCONF", b"GETACK", b"*")) == 37
+assert len(pack(b"PING")) == 14
+assert len(pack(b"SET", b"k", b"v")) == 27
+```
+
+Do not add up sizes after decoding a command. Use the number of bytes your parser consumed. It is always right, and you already have it.
+
+## Step by step
+
+**The replica is a small state machine.** All its input goes into one buffer. What it does with that depends on the phase.
+
+```text
+greeting    read a line, send the next greeting    until +FULLRESYNC
+snapshot    wait for $<length> and that many bytes, then load them
+following   read a command, run it without replying, add its size to the offset
+```
+
+**Send one greeting at a time.** Wait for each answer before you send the next.
+
+**The master joins the replica to its list in the same step as the snapshot.** No event loop turn may come between these lines:
+
+```python no-run
+snapshot = dump(keys)                       # may drop expired keys, so do it first
+header = f"+FULLRESYNC {my_id} {offset}\r\n${len(snapshot)}\r\n"
+connection.write(header.encode() + snapshot)
+replicas.append(connection)
+```
+
+**Run the master's commands through your normal dispatch,** with a session marked as internal. That session may write, although the server is read-only for everyone else. Throw the replies away, except for `GETACK`.
+
+**Reconnect in a loop.** When the connection closes, wait a second and begin again with the greeting. Clear the old data just before you load the new snapshot, not when the link breaks. Until then, old answers are better than none.
+
 ## WAIT
 
 Note the offset after each client's latest write. `WAIT` counts the replicas whose last `ACK` reached it. If there are too few, send `GETACK` to all, and block as in lesson 3, checking again on each `ACK`. A client that has written nothing is satisfied by any replica.
@@ -54,6 +106,23 @@ The tests play each side of the conversation by hand, then run a real pair.
 ```
 python check.py 12
 ```
+
+## Test yourself
+
+<details><summary>Why does the snapshot not end with \r\n like other values?</summary>
+
+It is a file sent over the connection, and the format simply differs here. If you read two extra bytes, you lose the start of the first command after it.
+</details>
+
+<details><summary>WAIT 1 1000 returned 0. Was the write undone?</summary>
+
+No. The master keeps it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time. The client decides what to do about that.
+</details>
+
+<details><summary>Why does the replica not expire keys on its own?</summary>
+
+If its clock is fast, it would drop a key that the master still has. If the master then runs `INCR` on that key, the two would hold different numbers. With one side deciding, both see the same changes in the same order.
+</details>
 
 ## Go further
 

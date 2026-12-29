@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 9: Pub/sub · kvlab</title>
+<meta name="description" content="Send a message to everyone who is listening right now.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/pubsub.html">
+<meta property="og:title" content="Lesson 9: Pub/sub · kvlab">
+<meta property="og:description" content="Send a message to everyone who is listening right now.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/pubsub.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html" aria-current="page"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html" aria-current="page"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Pub/sub</h1>
+<p>Send a message to everyone who is listening right now.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Until now each reply answered a command. A subscriber gets data it did not just ask for. The server holds a table from channel name to connections, and publishing means writing to each of them.</p>
+<p>Nothing is stored. If nobody is listening, the message is gone. When messages must not be lost, use a stream.</p>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>SUBSCRIBE a b</code></td><td>One reply per channel: <code>["subscribe", "a", 1]</code>, <code>["subscribe", "b", 2]</code></td></tr><tr><td><code>UNSUBSCRIBE a</code></td><td><code>["unsubscribe", "a", channels left]</code></td></tr><tr><td><code>UNSUBSCRIBE</code></td><td>The same for every channel the client has</td></tr><tr><td><code>PUBLISH a text</code></td><td>How many clients received it</td></tr></tbody></table></div>
+<p>Each subscriber to <code>a</code> gets <code>["message", "a", "text"]</code>.</p>
+<p><code>SUBSCRIBE a b</code> sends two separate replies, not one array of two. The number is how many channels this client now has, so subscribing twice to the same one does not raise it.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Keep two views again.</strong> From channel to connections, for publishing. From connection to channels, for counting and for cleaning up.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">class</span> Channels:
+    <span class="k">def</span> __init__(self):
+        self.members = {}         <span class="c"># channel -&gt; connections</span>
+        self.joined = {}          <span class="c"># connection -&gt; channels</span>
+
+    <span class="k">def</span> subscribe(self, client, channel):
+        self.members.setdefault(channel, set()).add(client)
+        self.joined.setdefault(client, set()).add(channel)
+        <span class="k">return</span> len(self.joined[client])
+
+    <span class="k">def</span> unsubscribe(self, client, channel):
+        mine = self.joined.get(client, set())
+        mine.discard(channel)
+        members = self.members.get(channel, set())
+        members.discard(client)
+        <span class="k">if</span> <span class="k">not</span> members:
+            self.members.pop(channel, <span class="k">None</span>)
+        <span class="k">return</span> len(mine)
+
+    <span class="k">def</span> leave(self, client):
+        <span class="k">for</span> channel <span class="k">in</span> list(self.joined.pop(client, ())):
+            self.unsubscribe(client, channel)
+
+table = Channels()
+<span class="k">assert</span> table.subscribe(<span class="s">"A"</span>, <span class="s">"news"</span>) == 1
+<span class="k">assert</span> table.subscribe(<span class="s">"A"</span>, <span class="s">"sport"</span>) == 2
+<span class="k">assert</span> table.subscribe(<span class="s">"A"</span>, <span class="s">"news"</span>) == 2      <span class="c"># already there</span>
+table.subscribe(<span class="s">"B"</span>, <span class="s">"news"</span>)
+table.leave(<span class="s">"A"</span>)
+<span class="k">assert</span> table.members == {<span class="s">"news"</span>: {<span class="s">"B"</span>}}
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Allow several replies.</strong> <code>SUBSCRIBE a b</code> sends these bytes, as two arrays one after the other:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n
+*3\r\n$9\r\nsubscribe\r\n$1\r\nb\r\n:2\r\n
+</code></pre></div>
+<p>If your commands return one value each, add a type that means “encode each of these on its own”.</p>
+<p><strong>Encode a message once.</strong> For 1,000 subscribers, build the bytes a single time and write the same bytes to every connection.</p>
+<p><strong>Check the mode in dispatch.</strong> It belongs next to the check for queued commands, and later the one for passwords.</p>
+<h2 id="subscribed-mode">Subscribed mode</h2>
+<p>In RESP2 a pushed message and a reply look alike. To avoid confusion, a client with at least one channel may only use <code>SUBSCRIBE</code>, <code>UNSUBSCRIBE</code>, <code>PING</code> and <code>QUIT</code> (and in full Redis a few relatives). Anything else gets an error starting <code>ERR Can't execute</code>. <code>PING</code> answers as <code>["pong", ""]</code> here, so that it looks like the other pushed arrays.</p>
+<p>The client returns to normal when its last channel goes.</p>
+<h2 id="where-people-trip">Where people trip</h2>
+<ul><li>Leaving closed connections in the table. Remove a client from all its channels when it disconnects.</li><li>Changing the table while looping over it. Copy the list first.</li><li>Slow readers. If one subscriber stops reading, its unsent messages pile up in your memory. Redis disconnects a subscriber whose backlog grows too large. The finished server does not, which is a real weakness.</li></ul>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 9
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>PUBLISH returned 0. Is that an error?</summary>
+<p>No. It means that nobody was listening, and the message is gone.</p>
+</details>
+<details><summary>Does PUBLISH 3 mean that three clients have read the message?</summary>
+<p>It means that the server wrote it to three connections. A client may still be busy, or lose its connection before it reads the message.</p>
+</details>
+<details><summary>Where does pub/sub fit well?</summary>
+<p>Where only the present matters: a live score, “someone is typing”, or telling other servers to drop a cached value. For anything you would want to read later, use a stream.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Add <code>PSUBSCRIBE</code>, which takes patterns such as <code>news.*</code>. A client may match by name and by pattern at once, and then it gets the message twice. After that, add a limit for slow readers.</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/pubsub.py">pubsub.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/pubsub/">Pub/sub</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 9</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="09_pubsub" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="transactions.html"><span>Before this</span>Transactions</a><a href="append-log.html"><span>Next</span>Append log</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#subscribed-mode">Subscribed mode</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

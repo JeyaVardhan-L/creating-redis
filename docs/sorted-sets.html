@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 4: Sorted sets · kvlab</title>
+<meta name="description" content="Keep names ordered by a number, as in a leaderboard.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html">
+<meta property="og:title" content="Lesson 4: Sorted sets · kvlab">
+<meta property="og:description" content="Keep names ordered by a number, as in a leaderboard.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html" aria-current="page"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html" aria-current="page"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Sorted sets</h1>
+<p>Keep names ordered by a number, as in a leaderboard.</p>
+<h2 id="the-idea">The idea</h2>
+<p>A sorted set answers two kinds of question. “What is Ana’s score?” wants a dictionary. “Who are the top ten?” wants an ordered list. Neither structure is good at both, so keep both and update them together.</p>
+<p>The order is by score, then by the member’s bytes when scores are equal. If you store <code>(score, member)</code> pairs, ordinary tuple comparison gives you that.</p>
+<p>To move a member you must find its old pair in the ordered list. You know the old score from the dictionary, so a binary search gets you there. Remove the old pair, then insert the new one.</p>
+<h2 id="two-views-of-the-same-data">Two views of the same data</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>scores (dictionary)          order (sorted pairs)
+ana -&gt; 10                    (10, ana)      rank 0
+bo  -&gt; 20                    (20, bea)      rank 1
+bea -&gt; 20                    (20, bo)       rank 2
+</code></pre></div>
+<p>Now <code>ZADD race 5 bo</code> arrives. The dictionary says that bo’s old score was 20, so the pair to remove is <code>(20, bo)</code>. The new pair <code>(5, bo)</code> goes to the front, and the dictionary is updated. Miss one of these three steps and the two views disagree from then on.</p>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>ZADD key score member...</code></td><td>How many members are new</td></tr><tr><td><code>ZADD key CH ...</code></td><td>New and changed members together</td></tr><tr><td><code>ZADD key NX ...</code> / <code>XX ...</code></td><td>Only add / only update</td></tr><tr><td><code>ZRANGE key start stop</code></td><td>Members in order. <code>REV</code> turns it round</td></tr><tr><td><code>ZRANGE ... WITHSCORES</code></td><td>Member, score, member, score...</td></tr><tr><td><code>ZRANK key member</code></td><td>Position from 0, or null</td></tr><tr><td><code>ZSCORE key member</code></td><td>The score as text, or null</td></tr><tr><td><code>ZCARD key</code>, <code>ZREM key member...</code></td><td>Size; how many were removed</td></tr></tbody></table></div>
+<p>Scores are 64-bit floats. Print whole numbers without a decimal point: <code>10</code>, not <code>10.0</code>. Infinity is allowed as <code>inf</code> and <code>-inf</code>. “Not a number” is refused, because it has no place in an order.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Put both structures behind one class.</strong> No command should be able to touch only one of them.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">from</span> bisect <span class="k">import</span> bisect_left, insort
+
+<span class="k">class</span> SortedSet:
+    <span class="k">def</span> __init__(self):
+        self.scores = {}
+        self.order = []
+
+    <span class="k">def</span> add(self, member, score):
+        is_new = member <span class="k">not</span> <span class="k">in</span> self.scores
+        <span class="k">if</span> <span class="k">not</span> is_new:
+            self.remove(member)
+        self.scores[member] = score
+        insort(self.order, (score, member))
+        <span class="k">return</span> is_new
+
+    <span class="k">def</span> remove(self, member):
+        pair = (self.scores.pop(member), member)
+        <span class="k">del</span> self.order[bisect_left(self.order, pair)]
+
+    <span class="k">def</span> rank(self, member):
+        <span class="k">return</span> bisect_left(self.order, (self.scores[member], member))
+
+race = SortedSet()
+<span class="k">for</span> member, score <span class="k">in</span> [(<span class="s">b"ana"</span>, 10.0), (<span class="s">b"bo"</span>, 20.0), (<span class="s">b"bea"</span>, 20.0)]:
+    <span class="k">assert</span> race.add(member, score)
+<span class="k">assert</span> race.rank(<span class="s">b"bo"</span>) == 2
+<span class="k">assert</span> <span class="k">not</span> race.add(<span class="s">b"bo"</span>, 5.0)               <span class="c"># moved, not new</span>
+<span class="k">assert</span> race.rank(<span class="s">b"bo"</span>) == 0
+<span class="k">assert</span> [m <span class="k">for</span> _, m <span class="k">in</span> race.order] == [<span class="s">b"bo"</span>, <span class="s">b"ana"</span>, <span class="s">b"bea"</span>]
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><code>bisect_left</code> finds a position by halving the list again and again. A million members take about 20 comparisons.</p>
+<p><strong>Print scores as Redis does.</strong> Whole numbers have no decimal point, and other numbers use the shortest text that reads back as the same float.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> math
+
+<span class="k">def</span> show_score(score):
+    <span class="k">if</span> math.isinf(score):
+        <span class="k">return</span> <span class="s">"inf"</span> <span class="k">if</span> score &gt; 0 <span class="k">else</span> <span class="s">"-inf"</span>
+    <span class="k">if</span> score == int(score) <span class="k">and</span> abs(score) &lt; 1e17:
+        <span class="k">return</span> str(int(score))
+    <span class="k">return</span> repr(score)
+
+<span class="k">assert</span> [show_score(s) <span class="k">for</span> s <span class="k">in</span> (10.0, 20.5, 0.1, -3.0)] == [<span class="s">"10"</span>, <span class="s">"20.5"</span>, <span class="s">"0.1"</span>, <span class="s">"-3"</span>]
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>Check for infinity first: <code>int()</code> fails on it.</p>
+<p><strong>Reuse your range function.</strong> <code>ZRANGE</code> counts positions just as <code>LRANGE</code> does. For <code>REV</code>, reverse the order first and then take the range.</p>
+<p><strong>Remove empty sets.</strong> When the last member goes, the key goes too, as with lists.</p>
+<h2 id="all-or-nothing">All or nothing</h2>
+<p><code>ZADD z 1 a oops b</code> has a bad second score. It must not add <code>a</code> and then fail. Check all the input first, then change the data. Do this in every command: a command that returns an error should leave no trace.</p>
+<h2 id="what-redis-uses">What Redis uses</h2>
+<p>Inserting into a sorted array moves everything after the new item, which is O(n). Redis uses a skip list: a linked list with extra lanes, where each node is given a random number of lanes. Searches start in the fastest lane and drop down as they get close, taking O(log n) steps on average. Each link also stores how many nodes it jumps over, which gives the rank without counting.</p>
+<p>A sorted array is fine here, since moving memory is quick.</p>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 4
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>Why keep the dictionary, if the ordered list holds the scores as well?</summary>
+<p>To find a member in the ordered list by name you would have to look at every pair. The dictionary gives the score at once, and with the score you can search by halving.</p>
+</details>
+<details><summary>Two members have the same score. Is their order random?</summary>
+<p>No. They are ordered by name, byte by byte. The same data always comes back in the same order, which matters when a client reads a long set page by page.</p>
+</details>
+<details><summary>What would go wrong if “not a number” were allowed as a score?</summary>
+<p>Every comparison with it is false, so it is neither before nor after any other score. Searching by halving relies on a consistent order, and one such value could hide its neighbours.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Write the skip list. Put it behind the same <code>add</code>, <code>remove</code> and <code>rank</code> functions and time both with 1,000, 100,000 and 1,000,000 members. Find out where it starts to win.</p>
+<p>Reference: <code>SortedSet</code> in <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/keyspace.py">keyspace.py</a>, <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/sortedsets.py">sortedsets.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/data-types/sorted-sets/">Sorted sets</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 4</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="04_sorted_sets" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="lists.html"><span>Before this</span>Lists</a><a href="geo.html"><span>Next</span>Geo</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#two-views-of-the-same-data">Two views of the same data</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#all-or-nothing">All or nothing</a></li><li><a href="#what-redis-uses">What Redis uses</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

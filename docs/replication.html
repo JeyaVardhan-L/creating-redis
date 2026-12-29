@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 12: Replication · kvlab</title>
+<meta name="description" content="Keep a second server up to date with the first. This needs lessons 8 and 11.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/replication.html">
+<meta property="og:title" content="Lesson 12: Replication · kvlab">
+<meta property="og:description" content="Keep a second server up to date with the first. This needs lessons 8 and 11.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/replication.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html" aria-current="page"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html" aria-current="page"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Replication</h1>
+<p>Keep a second server up to date with the first. This needs lessons 8 and 11.</p>
+<h2 id="the-idea">The idea</h2>
+<p>You already have both parts. A snapshot copies the data at one moment. The stream of changes from lesson 10 carries it forward. Send a new replica the snapshot, then every write after it, and it stays the same as the master.</p>
+<p>No write may fall between the two. With one thread that is easy: take the snapshot and add the replica to your list in the same step.</p>
+<h2 id="the-conversation">The conversation</h2>
+<p>Start a replica with <code>--replicaof "host port"</code>. It connects and speaks first:</p>
+<div class="table"><table><thead><tr><th scope="col">Replica sends</th><th scope="col">Master answers</th></tr></thead><tbody><tr><td><code>PING</code></td><td><code>+PONG</code></td></tr><tr><td><code>REPLCONF listening-port 6380</code></td><td><code>+OK</code></td></tr><tr><td><code>REPLCONF capa psync2</code></td><td><code>+OK</code></td></tr><tr><td><code>PSYNC ? -1</code></td><td><code>+FULLRESYNC &lt;id&gt; &lt;offset&gt;</code>, then the snapshot</td></tr></tbody></table></div>
+<p>The id is 40 random characters chosen when the master starts. The snapshot is sent as <code>$&lt;length&gt;\r\n</code> and the bytes, with no <code>\r\n</code> after them. After that, writes arrive as ordinary commands on the same connection.</p>
+<p>The end of the snapshot and the first writes often arrive in one packet. Use one buffer for the whole conversation.</p>
+<h2 id="offsets">Offsets</h2>
+<p>Both sides count the bytes of the write stream. The replica counts everything it has handled since the snapshot, including <code>PING</code>s. Comparing the counts shows how far behind it is.</p>
+<p>A replica does not answer the writes it receives. There is one exception: on <code>REPLCONF GETACK *</code> it sends <code>REPLCONF ACK &lt;offset&gt;</code>. The number leaves out that <code>GETACK</code> itself, whose bytes are counted afterwards.</p>
+<h2 id="build-it">Build it</h2>
+<ul><li><code>INFO replication</code> as lines of <code>name:value</code>: <code>role</code> (<code>master</code> or <code>slave</code>), <code>master_replid</code>, <code>master_repl_offset</code>, and on a replica <code>master_link_status</code> (<code>up</code> or <code>down</code>).</li><li>Send every write to every replica, in order, as logged in lesson 10.</li><li>On a replica, refuse writes from normal clients with an error starting <code>READONLY</code>.</li><li><code>WAIT n ms</code>: wait until <code>n</code> replicas have this client’s last write, or time runs out. Reply with how many have it.</li><li>Reconnect when the master goes away.</li></ul>
+<h2 id="counting-offsets">Counting offsets</h2>
+<p>After a full sync at offset 0, the master sends three commands:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>bytes on the wire              size    replica's count after it
+REPLCONF GETACK *              37      37     answers ACK 0
+PING                           14      51
+SET k v                        27      78
+REPLCONF GETACK *              37      115    answers ACK 78
+</code></pre></div>
+<p>The first answer is 0, because the request is counted only after it has been answered. The second is 78: everything before that request, including the first <code>GETACK</code>.</p>
+<p>You can check the sizes yourself:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> pack(*args):
+    <span class="k">return</span> <span class="s">b"*%d\r\n"</span> % len(args) + <span class="s">b""</span>.join(<span class="s">b"$%d\r\n%s\r\n"</span> % (len(a), a) <span class="k">for</span> a <span class="k">in</span> args)
+
+<span class="k">assert</span> len(pack(<span class="s">b"REPLCONF"</span>, <span class="s">b"GETACK"</span>, <span class="s">b"*"</span>)) == 37
+<span class="k">assert</span> len(pack(<span class="s">b"PING"</span>)) == 14
+<span class="k">assert</span> len(pack(<span class="s">b"SET"</span>, <span class="s">b"k"</span>, <span class="s">b"v"</span>)) == 27
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>Do not add up sizes after decoding a command. Use the number of bytes your parser consumed. It is always right, and you already have it.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>The replica is a small state machine.</strong> All its input goes into one buffer. What it does with that depends on the phase.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>greeting    read a line, send the next greeting    until +FULLRESYNC
+snapshot    wait for $&lt;length&gt; and that many bytes, then load them
+following   read a command, run it without replying, add its size to the offset
+</code></pre></div>
+<p><strong>Send one greeting at a time.</strong> Wait for each answer before you send the next.</p>
+<p><strong>The master joins the replica to its list in the same step as the snapshot.</strong> No event loop turn may come between these lines:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code>snapshot = dump(keys)                       <span class="c"># may drop expired keys, so do it first</span>
+header = <span class="s">f"</span><span class="s">+FULLRESYNC </span>{my_id}<span class="s"> </span>{offset}<span class="s">\r\n$</span>{len(snapshot)}<span class="s">\r\n</span><span class="s">"</span>
+connection.write(header.encode() + snapshot)
+replicas.append(connection)
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Run the master’s commands through your normal dispatch,</strong> with a session marked as internal. That session may write, although the server is read-only for everyone else. Throw the replies away, except for <code>GETACK</code>.</p>
+<p><strong>Reconnect in a loop.</strong> When the connection closes, wait a second and begin again with the greeting. Clear the old data just before you load the new snapshot, not when the link breaks. Until then, old answers are better than none.</p>
+<h2 id="wait">WAIT</h2>
+<p>Note the offset after each client’s latest write. <code>WAIT</code> counts the replicas whose last <code>ACK</code> reached it. If there are too few, send <code>GETACK</code> to all, and block as in lesson 3, checking again on each <code>ACK</code>. A client that has written nothing is satisfied by any replica.</p>
+<p>A good answer does not make the write permanent. The master may already have replied <code>OK</code> to a write, and then die before sending it on. Copies like this are called asynchronous: fast, with a small window for loss.</p>
+<h2 id="expiry-on-a-replica">Expiry on a replica</h2>
+<p>Two clocks never agree exactly, so the master decides. It sends <code>DEL</code> when a key expires. The replica hides an expired key from its readers but does not delete it on its own.</p>
+<h2 id="check">Check</h2>
+<p>The tests play each side of the conversation by hand, then run a real pair.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 12
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>Why does the snapshot not end with \r\n like other values?</summary>
+<p>It is a file sent over the connection, and the format simply differs here. If you read two extra bytes, you lose the start of the first command after it.</p>
+</details>
+<details><summary>WAIT 1 1000 returned 0. Was the write undone?</summary>
+<p>No. The master keeps it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time. The client decides what to do about that.</p>
+</details>
+<details><summary>Why does the replica not expire keys on its own?</summary>
+<p>If its clock is fast, it would drop a key that the master still has. If the master then runs <code>INCR</code> on that key, the two would hold different numbers. With one side deciding, both see the same changes in the same order.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Now each lost connection costs a full snapshot. Keep the last megabyte of the write stream on the master. A replica that returns can then ask to go on from its offset, and gets <code>+CONTINUE</code> if the bytes are still there. How does the master know that the replica was following the same history?</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/replication.py">replication.py</a> for the replica, <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/replicas.py">replicas.py</a> for the master. Manual: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/replication/">Replication</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 12</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="12_replication" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="snapshots.html"><span>Before this</span>Snapshots</a><a href="access.html"><span>Next</span>Access</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#the-conversation">The conversation</a></li><li><a href="#offsets">Offsets</a></li><li><a href="#build-it">Build it</a></li><li><a href="#counting-offsets">Counting offsets</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#wait">WAIT</a></li><li><a href="#expiry-on-a-replica">Expiry on a replica</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

@@ -40,6 +40,12 @@ class Protocol(Lesson):
         self.assertFails(self.c("ECHO"), "ERR wrong number of arguments")
         self.assertEqual(self.c("PING"), "PONG")
 
+    def test_an_absurd_length_is_refused(self):
+        bad = self.client()
+        bad.send_raw(b"*" + b"9" * 5000 + b"\r\n")
+        self.assertFails(bad.read(), "ERR Protocol error")
+        self.assertEqual(self.c("PING"), "PONG")
+
     def test_a_client_that_vanishes_is_harmless(self):
         gone = self.client()
         gone.send_raw(b"*1\r\n$4\r\nPI")

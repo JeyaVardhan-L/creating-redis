@@ -20,6 +20,58 @@ To decode, undo the weaving and take the middle of the cell. The answer is sligh
 
 Palermo is a good test. 13.361389, 38.115556 must give the score 3479099956230698.
 
+## Step by step
+
+**Scale to a cell number.** Both axes use the same function with a different limit.
+
+```python
+LON, LAT, STEPS = 180.0, 85.05112878, 26
+
+def to_cell(value, limit):
+    cell = int((value + limit) / (2 * limit) * 2**STEPS)
+    return min(cell, 2**STEPS - 1)            # the far edge belongs to the last cell
+
+assert to_cell(-180.0, LON) == 0
+assert to_cell(0.0, LON) == 2**25
+assert to_cell(180.0, LON) == 2**26 - 1
+```
+
+**Weave with a plain loop first.** Get it right, then make it fast if you like.
+
+```python
+def weave(even, odd):
+    result = 0
+    for bit in range(STEPS):
+        result |= (even >> bit & 1) << (2 * bit)
+        result |= (odd >> bit & 1) << (2 * bit + 1)
+    return result
+
+def geohash(lon, lat):
+    return weave(to_cell(lat, LAT), to_cell(lon, LON))
+
+assert weave(0b11, 0b00) == 0b0101
+assert weave(0b00, 0b11) == 0b1010
+assert geohash(13.361389, 38.115556) == 3479099956230698
+```
+
+If the last line fails, the usual cause is that latitude and longitude are swapped.
+
+**Undo it.** Collect every second bit, then return the middle of the cell.
+
+```python
+def unweave(number):
+    return sum((number >> (2 * bit) & 1) << bit for bit in range(STEPS))
+
+def from_cell(cell, limit):
+    return (cell + 0.5) / 2**STEPS * (2 * limit) - limit
+
+def position(score):
+    return from_cell(unweave(score >> 1), LON), from_cell(unweave(score), LAT)
+
+lon, lat = position(3479099956230698)
+assert abs(lon - 13.361389) < 0.00001 and abs(lat - 38.115556) < 0.00001
+```
+
 ## Distance
 
 Use the haversine formula, which treats the Earth as a sphere. With both angles in radians:
@@ -30,6 +82,21 @@ distance = 2 · R · asin(√h)
 ```
 
 Redis uses R = 6372797.560856 metres. Use the same number, or your answers will differ in the last digits. Measure between decoded positions, not the original ones.
+
+In code, with the two cities from the Redis manual:
+
+```python
+from math import asin, cos, radians, sin, sqrt
+
+def distance(a, b):
+    lon1, lat1, lon2, lat2 = map(radians, (*a, *b))
+    h = sin((lat2 - lat1) / 2)**2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2)**2
+    return 2 * 6372797.560856 * asin(sqrt(h))
+
+palermo = position(geohash(13.361389, 38.115556))
+catania = position(geohash(15.087269, 37.502669))
+assert f"{distance(palermo, catania):.4f}" == "166274.1516"
+```
 
 ## Build it
 
@@ -54,6 +121,23 @@ The neighbours matter because two places on either side of a cut can be metres a
 ```
 python check.py 5
 ```
+
+## Test yourself
+
+<details><summary>How big is one cell?</summary>
+
+The equator is about 40,075 km long. Cut into 2^26 pieces, that is about 0.6 metres. So a stored position is off by less than a metre.
+</details>
+
+<details><summary>Does ZREM work on a geo key?</summary>
+
+Yes. There is no separate geo type, so every sorted set command works. That is also why Redis has no command for removing a place.
+</details>
+
+<details><summary>Do two places with close scores have to be close on the map?</summary>
+
+Usually they are, but not always. Along the edge between two large squares the score jumps. That is why a search must look at neighbouring squares, and must measure the real distance at the end.
+</details>
 
 ## Go further
 

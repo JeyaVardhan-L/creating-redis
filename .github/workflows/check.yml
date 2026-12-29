@@ -1,0 +1,26 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The finished server passes every lesson
+        run: python check.py --reference --all-failures --jobs 2
+      - name: Every snippet in the lessons runs
+        run: python -m unittest tests.extra.test_snippets
+      - name: Log rewriting works
+        run: python -m unittest tests.extra.test_rewrite
+        env:
+          KVLAB_SERVER: python -m reference
+      - name: The website matches the lessons
+        run: python site/build.py --check

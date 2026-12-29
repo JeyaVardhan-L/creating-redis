@@ -15,6 +15,17 @@ There are two ways to remove expired keys, and you want both:
 
 Route every read through one function that does the check. If commands look in the dictionary directly, one of them will forget.
 
+## What happens to one key
+
+```text
+time      command               data             deadlines
+12:00:00  SET code 1234 EX 10   code = 1234      code = 12:00:10
+12:00:04  GET code              code = 1234      code = 12:00:10     replies 1234
+12:00:12  GET code              (removed)        (removed)           replies null
+```
+
+Between 12:00:10 and 12:00:12 the key was still in memory, although it was already dead. No client could tell, because the only way to look at it is through the function that checks.
+
 ## Build it
 
 | Command | Reply |
@@ -33,6 +44,71 @@ Route every read through one function that does the check. If commands look in t
 
 Counters are ordinary strings that hold decimal digits. The range is a signed 64-bit integer; going past it is an error, and so is text that is not a whole number. Counting keeps the deadline.
 
+## Step by step
+
+**One door to the data.** Every command goes through `get`, `put` and `remove`. In later lessons these are where you wake waiting clients, mark watched keys and write the log.
+
+```python
+import time
+
+def now_ms():
+    return time.time_ns() // 1_000_000
+
+class Keyspace:
+    def __init__(self):
+        self.data = {}
+        self.deadlines = {}
+
+    def get(self, key):
+        deadline = self.deadlines.get(key)
+        if deadline is not None and deadline <= now_ms():
+            self.remove(key)
+        return self.data.get(key)
+
+    def put(self, key, value, keep_deadline=False):
+        self.data[key] = value
+        if not keep_deadline:
+            self.deadlines.pop(key, None)
+
+    def remove(self, key):
+        self.deadlines.pop(key, None)
+        return self.data.pop(key, None) is not None
+
+keys = Keyspace()
+keys.put(b"code", b"1234")
+keys.deadlines[b"code"] = now_ms() - 1      # one millisecond ago
+assert keys.get(b"code") is None
+assert b"code" not in keys.data
+```
+
+**Read numbers strictly.** Decide what is allowed first, then convert.
+
+```python
+import re
+
+def whole_number(text):
+    if not re.fullmatch(rb"0|-?[1-9][0-9]{0,18}", text):
+        raise ValueError("ERR value is not an integer or out of range")
+    number = int(text)
+    if not -2**63 <= number < 2**63:
+        raise ValueError("ERR value is not an integer or out of range")
+    return number
+
+assert whole_number(b"-42") == -42
+for bad in (b"", b" 1", b"+1", b"01", b"-0", b"1_000", b"9223372036854775808"):
+    try:
+        whole_number(bad)
+    except ValueError:
+        continue
+    raise AssertionError(bad)
+```
+
+The `{0,18}` matters. It turns away a number with thousands of digits before Python tries to convert it.
+
+**Read the options of SET in a loop.** They can come in any order, and some take a value. Walk through them with an iterator: `EX` pulls one more item from it. Reject what makes no sense together, such as `NX` with `XX`.
+
+**Then the background sweep.** Ten times a second, pick 20 random keys that have deadlines and drop the dead ones. If a quarter or more were dead, go round again at once.
+
 ## Why INCR exists
 
 A client could `GET` a number, add one and `SET` it. Two clients doing that together can both read 5 and both write 6. One count is lost. `INCR` does the whole step inside the server, where nothing can come between.
@@ -48,6 +124,23 @@ A client could `GET` a number, add one and `SET` it. Two clients doing that toge
 ```
 python check.py 2
 ```
+
+## Test yourself
+
+<details><summary>Why is checking on access not enough by itself?</summary>
+
+The answers would be right, but a key that nobody asks for again would stay in memory forever. Think of login sessions: most are never read after they expire.
+</details>
+
+<details><summary>Why is the background sweep not enough by itself?</summary>
+
+It runs now and then and looks at a sample. A key could be read after its deadline and before the sweep reaches it, and the client would get a value that should be gone.
+</details>
+
+<details><summary>Should INCR on a key with 50 seconds left keep the deadline?</summary>
+
+Yes. It changes the value of the same key. This is what makes simple rate limits work: count requests in a key that disappears after a minute.
+</details>
 
 ## Go further
 

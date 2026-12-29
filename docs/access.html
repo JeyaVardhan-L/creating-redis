@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 13: Access · kvlab</title>
+<meta name="description" content="Ask clients who they are before doing what they say.">
+<link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/access.html">
+<meta property="og:title" content="Lesson 13: Access · kvlab">
+<meta property="og:description" content="Ask clients who they are before doing what they say.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/access.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar"><div class="container bar__in">
+<a class="brand" href="index.html">kvlab</a>
+<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
+</div></header>
+<div class="container read">
+<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html" aria-current="page"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
+<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html" aria-current="page"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
+<main id="main" class="prose">
+<h1>Access</h1>
+<p>Ask clients who they are before doing what they say.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Each connection has a user, or none yet. New connections become the user <code>default</code>. While that user needs no password, everyone gets in, and that is how Redis starts. Give it a password, and new connections have to log in first.</p>
+<p>Put the check in one place, before any command runs. A check inside each command will be forgotten in one of them.</p>
+<h2 id="build-it">Build it</h2>
+<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>AUTH password</code></td><td><code>OK</code>, as the user <code>default</code></td></tr><tr><td><code>AUTH name password</code></td><td><code>OK</code>, or an error starting <code>WRONGPASS</code></td></tr><tr><td><code>ACL WHOAMI</code></td><td>The current user’s name</td></tr><tr><td><code>ACL SETUSER name rule...</code></td><td><code>OK</code></td></tr><tr><td><code>ACL GETUSER name</code></td><td>Names and values in turn, starting with <code>flags</code> and <code>passwords</code></td></tr></tbody></table></div>
+<p>A client that has not logged in may only use <code>AUTH</code> and <code>QUIT</code>. Anything else gets an error starting <code>NOAUTH</code>.</p>
+<div class="table"><table><thead><tr><th scope="col">Rule</th><th scope="col">Effect</th></tr></thead><tbody><tr><td><code>on</code>, <code>off</code></td><td>Allow or refuse logging in</td></tr><tr><td><code>&gt;secret</code></td><td>Add a password, and drop <code>nopass</code></td></tr><tr><td><code>&lt;secret</code></td><td>Remove a password</td></tr><tr><td><code>nopass</code></td><td>Any password works; forgets the stored ones</td></tr><tr><td><code>resetpass</code></td><td>Forget all passwords, and drop <code>nopass</code></td></tr></tbody></table></div>
+<p>A user may have several passwords, so you can hand out a new one before retiring the old. A new user starts <code>off</code> with no password. <code>--requirepass secret</code> sets the default user’s password at startup.</p>
+<p>Connections that are already logged in stay logged in when a password changes. Apply all the rules of one <code>SETUSER</code>, or none of them.</p>
+<h2 id="step-by-step">Step by step</h2>
+<p><strong>Keep the state on the connection.</strong> One field is enough: the user’s name, or <code>None</code> before login.</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> hashlib
+<span class="k">import</span> hmac
+
+<span class="k">def</span> digest(password):
+    <span class="k">return</span> hashlib.sha256(password).hexdigest()
+
+<span class="k">class</span> User:
+    <span class="k">def</span> __init__(self):
+        self.enabled = <span class="k">False</span>
+        self.nopass = <span class="k">False</span>
+        self.passwords = []
+
+    <span class="k">def</span> apply(self, rule):
+        <span class="k">if</span> rule <span class="k">in</span> (<span class="s">b"on"</span>, <span class="s">b"off"</span>):
+            self.enabled = rule == <span class="s">b"on"</span>
+        <span class="k">elif</span> rule == <span class="s">b"nopass"</span>:
+            self.nopass, self.passwords = <span class="k">True</span>, []
+        <span class="k">elif</span> rule == <span class="s">b"resetpass"</span>:
+            self.nopass, self.passwords = <span class="k">False</span>, []
+        <span class="k">elif</span> rule.startswith(<span class="s">b"&gt;"</span>):
+            self.nopass = <span class="k">False</span>
+            <span class="k">if</span> digest(rule[1:]) <span class="k">not</span> <span class="k">in</span> self.passwords:
+                self.passwords.append(digest(rule[1:]))
+        <span class="k">elif</span> rule.startswith(<span class="s">b"&lt;"</span>):
+            self.passwords.remove(digest(rule[1:]))
+        <span class="k">else</span>:
+            <span class="k">raise</span> ValueError(<span class="s">"ERR Error in ACL SETUSER modifier"</span>)
+
+    <span class="k">def</span> accepts(self, password):
+        given = digest(password)
+        matches = [hmac.compare_digest(given, known) <span class="k">for</span> known <span class="k">in</span> self.passwords]
+        <span class="k">return</span> self.enabled <span class="k">and</span> (self.nopass <span class="k">or</span> any(matches))
+
+maya = User()
+maya.apply(<span class="s">b"&gt;one"</span>)
+<span class="k">assert</span> <span class="k">not</span> maya.accepts(<span class="s">b"one"</span>)               <span class="c"># still off</span>
+maya.apply(<span class="s">b"on"</span>)
+<span class="k">assert</span> maya.accepts(<span class="s">b"one"</span>) <span class="k">and</span> <span class="k">not</span> maya.accepts(<span class="s">b"two"</span>)
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><strong>Apply rules to a copy.</strong> Make a copy of the user, apply every rule to it, and store it only if none of them failed. This is the “check first, then change” habit from lesson 4.</p>
+<p><strong>Put the check first.</strong> The order in dispatch matters:</p>
+<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>1. does the command exist, with the right number of arguments?
+2. is the client logged in?                    otherwise NOAUTH
+3. is it in subscribed mode?                   only a few commands allowed
+4. is this a replica, and the command a write? otherwise READONLY
+5. is a transaction open?                      then queue it
+6. run it
+</code></pre></div>
+<p><strong>Use the same path for <code>--requirepass</code>.</strong> At startup, apply the rule <code>&gt;secret</code> to the default user. Then there is only one kind of password to get right.</p>
+<h2 id="storing-passwords">Storing passwords</h2>
+<p>Keep a hash, never the password. Redis uses plain SHA-256 and shows the digest in <code>ACL GETUSER</code>.</p>
+<p>That is weaker than it sounds. SHA-256 is fast, so someone who gets the digest can try billions of guesses a second. A website should use a slow function made for the job, such as Argon2 or scrypt. Redis checks passwords on its only thread, where a slow function would hold up everyone, and its manual advises long random passwords instead.</p>
+<p>Compare digests with a function that always takes the same time, such as <code>hmac.compare_digest</code>. An ordinary comparison stops at the first difference, and that timing can leak information.</p>
+<h2 id="where-people-trip">Where people trip</h2>
+<ul><li>Answering “no such user” and “wrong password” differently. Strangers can then find out which names exist.</li><li>Passwords travel as plain text. Without TLS, anyone on the path can read them. Listen on <code>127.0.0.1</code> unless you have a reason not to.</li><li>Accepting rules you do not enforce. The finished server refuses rules such as <code>-@all</code>, because pretending would be worse.</li></ul>
+<h2 id="check">Check</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 13
+</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="test-yourself">Test yourself</h2>
+<details><summary>You set a password. Do clients that are already connected have to log in?</summary>
+<p>No. They keep the user they had. To force them out, you would have to close their connections.</p>
+</details>
+<details><summary>Why is dropping nopass part of adding a password?</summary>
+<p>A user with <code>nopass</code> gets in with any password. If the flag stayed, the new password would protect nothing, and the person who set it would believe otherwise.</p>
+</details>
+<details><summary>Someone copies the digests from ACL GETUSER. Can they log in with them?</summary>
+<p>Not directly: the server hashes whatever is sent, so sending the digest does not match. They can guess passwords at high speed on their own computer until one produces the same digest. A long random password makes that hopeless.</p>
+</details>
+<h2 id="go-further">Go further</h2>
+<p>Add rules for commands (<code>+get</code>, <code>-flushall</code>) and keys (<code>~cache:*</code>). For keys you must know which arguments of each command are keys. Where would you keep that information?</p>
+<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/access.py">access.py</a>, and <code>_refuse</code> in <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/server.py">server.py</a>. Manual: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/">ACL</a>.</p>
+<div class="done"><p>Finished when <code>python check.py 13</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="13_access" hidden>Mark as done</button></div>
+<nav class="turn" aria-label="Before and next"><a href="replication.html"><span>Before this</span>Replication</a><a href="design.html"><span>Next</span>Inside the finished server</a></nav>
+</main>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#storing-passwords">Storing passwords</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+</div>
+<footer class="foot"><div class="container foot__in">
+<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
+<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
+</div></footer>
+</body>
+</html>

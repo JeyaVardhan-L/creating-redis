@@ -21,6 +21,56 @@ Each subscriber to `a` gets `["message", "a", "text"]`.
 
 `SUBSCRIBE a b` sends two separate replies, not one array of two. The number is how many channels this client now has, so subscribing twice to the same one does not raise it.
 
+## Step by step
+
+**Keep two views again.** From channel to connections, for publishing. From connection to channels, for counting and for cleaning up.
+
+```python
+class Channels:
+    def __init__(self):
+        self.members = {}         # channel -> connections
+        self.joined = {}          # connection -> channels
+
+    def subscribe(self, client, channel):
+        self.members.setdefault(channel, set()).add(client)
+        self.joined.setdefault(client, set()).add(channel)
+        return len(self.joined[client])
+
+    def unsubscribe(self, client, channel):
+        mine = self.joined.get(client, set())
+        mine.discard(channel)
+        members = self.members.get(channel, set())
+        members.discard(client)
+        if not members:
+            self.members.pop(channel, None)
+        return len(mine)
+
+    def leave(self, client):
+        for channel in list(self.joined.pop(client, ())):
+            self.unsubscribe(client, channel)
+
+table = Channels()
+assert table.subscribe("A", "news") == 1
+assert table.subscribe("A", "sport") == 2
+assert table.subscribe("A", "news") == 2      # already there
+table.subscribe("B", "news")
+table.leave("A")
+assert table.members == {"news": {"B"}}
+```
+
+**Allow several replies.** `SUBSCRIBE a b` sends these bytes, as two arrays one after the other:
+
+```text
+*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n
+*3\r\n$9\r\nsubscribe\r\n$1\r\nb\r\n:2\r\n
+```
+
+If your commands return one value each, add a type that means "encode each of these on its own".
+
+**Encode a message once.** For 1,000 subscribers, build the bytes a single time and write the same bytes to every connection.
+
+**Check the mode in dispatch.** It belongs next to the check for queued commands, and later the one for passwords.
+
 ## Subscribed mode
 
 In RESP2 a pushed message and a reply look alike. To avoid confusion, a client with at least one channel may only use `SUBSCRIBE`, `UNSUBSCRIBE`, `PING` and `QUIT` (and in full Redis a few relatives). Anything else gets an error starting `ERR Can't execute`. `PING` answers as `["pong", ""]` here, so that it looks like the other pushed arrays.
@@ -38,6 +88,23 @@ The client returns to normal when its last channel goes.
 ```
 python check.py 9
 ```
+
+## Test yourself
+
+<details><summary>PUBLISH returned 0. Is that an error?</summary>
+
+No. It means that nobody was listening, and the message is gone.
+</details>
+
+<details><summary>Does PUBLISH 3 mean that three clients have read the message?</summary>
+
+It means that the server wrote it to three connections. A client may still be busy, or lose its connection before it reads the message.
+</details>
+
+<details><summary>Where does pub/sub fit well?</summary>
+
+Where only the present matters: a live score, "someone is typing", or telling other servers to drop a cached value. For anything you would want to read later, use a stream.
+</details>
 
 ## Go further
 

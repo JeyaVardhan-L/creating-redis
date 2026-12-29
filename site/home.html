@@ -1,0 +1,61 @@
+<main id="main">
+<section class="container hero">
+<div>
+<h1>Build Redis from an empty file</h1>
+<p class="lead">Thirteen lessons, each with tests that talk to your server.</p>
+<div class="hero__do"><a class="key key--primary" href="start.html">Start the course</a><a class="key" href="#lessons">See the lessons</a></div>
+</div>
+<div class="wire">
+<label for="command">Type a command, see its bytes</label>
+<input id="command" value="SET city Oslo" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+<div class="wire__rows" tabindex="0" role="region" aria-label="The bytes of the command"><table><tbody id="wire-rows">{{rows}}</tbody></table></div>
+<p class="wire__sum" id="wire-sum" aria-live="polite">33 bytes in all. \r\n is two bytes.</p>
+</div>
+</section>
+
+<section class="container block" id="lessons">
+<h2>The lessons</h2>
+<ol class="index">{{lessons}}</ol>
+</section>
+
+<section class="container block">
+<h2>Write, check, fix, repeat</h2>
+<div class="pair">
+<div><h3>Before you start</h3><div class="code"><pre tabindex="0" role="region" aria-label="Terminal">$ python check.py 1
+FAIL  01 protocol
+
+Nothing is listening on port 64421.
+The server printed:
+TODO: listen on 127.0.0.1:64421</pre></div></div>
+<div><h3>When lesson 3 is done</h3><div class="code"><pre tabindex="0" role="region" aria-label="Terminal">$ python check.py 3
+pass  01 protocol
+pass  02 strings
+pass  03 lists
+
+All passed.</pre></div></div>
+</div>
+</section>
+
+<section class="container block">
+<h2>What one SET goes through</h2>
+<ol class="path">
+<li>Bytes arrive and join the client’s buffer</li>
+<li>The parser finds a whole command</li>
+<li>Dispatch checks the login and the arguments</li>
+<li>The value and its deadline are stored</li>
+<li>Clients watching the key are marked</li>
+<li>The change goes to the log and the replicas</li>
+<li>Clients waiting for the key get their turn</li>
+<li>The reply is sent</li>
+</ol>
+<p class="after"><a href="design.html">Tour the finished server</a></p>
+</section>
+
+<section class="container block">
+<h2>Get the course</h2>
+<div class="code"><pre tabindex="0" role="region" aria-label="Terminal">git clone {{repo}}.git
+cd creating-redis
+python check.py 1</pre><button class="copy" type="button" hidden>Copy</button></div>
+<p class="after">You need Python 3.12 or newer, and nothing else.</p>
+</section>
+</main>
