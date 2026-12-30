@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>10. Survive a crash · Build Redis</title>
-<meta name="description" content="Write down every change, so that the data comes back after a restart.">
+<meta name="description" content="Write down every change, so your data is still there after a restart.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/append-log.html">
 <meta property="og:title" content="10. Survive a crash · Build Redis">
-<meta property="og:description" content="Write down every change, so that the data comes back after a restart.">
+<meta property="og:description" content="Write down every change, so your data is still there after a restart.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/append-log.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,24 +26,24 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">10 &middot; Survive a crash</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 10</span><h1>Survive a crash</h1><p class="lede">Write down every change, so that the data comes back after a restart.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 10</span><h1>Survive a crash</h1><p class="lede">Write down every change, so your data is still there after a restart.</p></header>
 <div class="prose">
-<details class="jump"><summary>On this page</summary><ol><li><a href="#three-places-a-write-can-be">Three places a write can be</a></li><li><a href="#write-what-happened-not-what-was-asked">Write what happened, not what was asked</a></li><li><a href="#step-1-notice-a-change">Step 1: notice a change</a></li><li><a href="#step-2-transactions-stay-whole">Step 2: transactions stay whole</a></li><li><a href="#step-3-the-file">Step 3: the file</a></li><li><a href="#step-4-time-stands-still-while-loading">Step 4: time stands still while loading</a></li><li><a href="#step-5-connect-it">Step 5: connect it</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>Someone trips over a cable. The computer goes dark, and with it goes every value in memory: the sessions, the queue, the board. Nightowl’s first question afterwards is “why was none of this written down?”</p>
-<p>So keep a diary. After every command that changes something, add that command to the end of a file. When the server starts, it reads the file from the top and runs the commands again. This file is called the <em>append-only file</em>, or AOF.</p>
-<p>You already have most of the parts. The commands are written in RESP, and <code>take_command</code> from chapter 1 can read them back.</p>
+<details class="jump"><summary>On this page</summary><ol><li><a href="#three-places-a-write-can-be">Three places a write can be</a></li><li><a href="#write-down-what-happened">Write down what happened</a></li><li><a href="#step-1-notice-a-change">Step 1: notice a change</a></li><li><a href="#step-2-transactions-stay-whole">Step 2: transactions stay whole</a></li><li><a href="#step-3-the-file">Step 3: the file</a></li><li><a href="#step-4-time-stands-still-while-loading">Step 4: time stands still while loading</a></li><li><a href="#step-5-connect-it">Step 5: connect it</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
+<p>Somebody trips over a cable. The computer goes dark, and everything your server had in memory goes with it: the logins, the queue, the board. The first thing they ask at Nightowl is why nobody wrote any of it down.</p>
+<p>Fair question. Let’s keep a diary. Whenever a command changes something, you add that command to the end of a file, and when the server starts, it reads the file from the top and runs everything again. Redis calls it the <em>append-only file</em>, or AOF.</p>
+<p>You’ve already built most of this without knowing it. The commands go into the file as RESP, and <code>take_command</code> from chapter 1 can read them back out.</p>
 <h2 id="three-places-a-write-can-be">Three places a write can be</h2>
-<p>“Written to a file” is less certain than it sounds. The operating system first keeps the data in its own memory and puts it on the disk a little later. To force it onto the disk at once there is <code>fsync</code>, and that is slow.</p>
-<figure class="fig" id="crash"><span class="fig-label">FIG_020</span><div class="fig-body" data-fig="crash"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>What survives?</b> Send some writes, then crash the program or cut the power. Compare the three settings for fsync.</figcaption></figure>
-<p>If only your program crashes, the operating system still has the data, and nothing is lost. If the power fails, whatever was not on the disk yet is gone. Redis lets the user choose:</p>
+<p>You’d think that once you’ve written something to a file, it’s safe. It isn’t quite. The operating system keeps the data in its own memory for a while and puts it on the disk when it gets around to it. You can force it to do that right now with <code>fsync</code>, but it’s slow.</p>
+<figure class="fig" id="crash"><span class="fig-label">FIG_020</span><div class="fig-body" data-fig="crash"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>What survives?</b> Send some writes, then crash the program or cut the power. Try it with each of the three fsync settings.</figcaption></figure>
+<p>If only your program crashes, the operating system still has the data, so you lose nothing. If the power goes out, you lose whatever hadn’t reached the disk. Redis leaves it to you how much of that risk to take:</p>
 <div class="table"><table><thead><tr><th scope="col"><code>--appendfsync</code></th><th scope="col">When it syncs</th><th scope="col">A power cut can cost</th></tr></thead><tbody><tr><td><code>always</code></td><td>After every write</td><td>Almost nothing, and every write is slow</td></tr><tr><td><code>everysec</code></td><td>Once a second</td><td>About one second of writes</td></tr><tr><td><code>no</code></td><td>When the system likes</td><td>Everything since then</td></tr></tbody></table></div>
-<p><code>everysec</code> is the default, and it is what most people want.</p>
-<h2 id="write-what-happened-not-what-was-asked">Write what happened, not what was asked</h2>
-<p>Some commands would mean something else if you ran them again tomorrow:</p>
+<p>The default is <code>everysec</code>, and most people should leave it that way.</p>
+<h2 id="write-down-what-happened">Write down what happened</h2>
+<p>You can’t always log a command the way the client sent it, because some commands would do something different if you ran them again tomorrow:</p>
 <div class="table"><table><thead><tr><th scope="col">The client sent</th><th scope="col">Write this</th></tr></thead><tbody><tr><td><code>SET k v EX 10</code></td><td><code>SET k v PXAT</code> and a clock time</td></tr><tr><td><code>XADD s * a 1</code></td><td><code>XADD s</code> with the ID that was chosen</td></tr><tr><td><code>BLPOP q 0</code></td><td><code>LPOP q</code>, when it got an item</td></tr><tr><td><code>SET k v NX</code>, and it did nothing</td><td>Nothing</td></tr><tr><td>A key expired</td><td><code>DEL k</code></td></tr></tbody></table></div>
-<p>That explains the <code>log_as</code> lines you have been writing since chapter 2. Now something reads them.</p>
+<p>And that’s what all those <code>log_as</code> lines were for. You’ve been leaving notes since chapter 2, and now somebody finally reads them.</p>
 <h2 id="step-1-notice-a-change"><span class="step">Step 1</span>Notice a change</h2>
-<p>The store sets <code>changed</code> on every change. Before a command, clear it. Afterwards, look at it. If something changed, pass the command on, or its <code>log_as</code> version. This is safer than a list of “commands that write”, because a write that did nothing is left out too.</p>
+<p>The store sets <code>changed</code> whenever something changes. So clear it before each command and look at it afterwards. If something did change, pass on the command, or its <code>log_as</code> version if there is one. You could also keep a list of commands that write, but then you’d be logging every write that ended up doing nothing.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.call</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.call"><code data-code>    <span class="tk-k">def</span> call(self, session, command, words):
         <span class="tk-k">return</span> self.record(
             words, <span class="tk-k">lambda</span>: command.function(self, session, *words[1:]))
@@ -85,7 +85,7 @@
     <span class="tk-k">return</span> encode([word <span class="tk-k">if</span> isinstance(word, bytes) <span class="tk-k">else</span> str(word).encode()
                    <span class="tk-k">for</span> word <span class="tk-k">in</span> words])
 </code></pre></div>
-<p>A client that was waiting gets its item outside of <code>call</code>, so that has to be recorded as well:</p>
+<p>A client that was waiting gets its item somewhere outside of <code>call</code>, so that needs recording too:</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.serve_waiting</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.serve_waiting"><code data-code>    <span class="tk-k">def</span> serve_waiting(self):
         <span class="tk-k">while</span> self.touched:
             key = self.touched.pop(0)
@@ -94,14 +94,14 @@
                 <span class="tk-k">if</span> reply <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> <span class="tk-k">not</span> isinstance(reply, ReplyError):
                     connection.end_wait(reply)
 </code></pre></div>
-<p>And a key that dies of old age leaves a <code>DEL</code>:</p>
+<p>And when a key dies of old age, it leaves a <code>DEL</code> behind:</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.key_expired</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.key_expired"><span class="ctx">class Server:
     def key_expired(self, key):
         ...
 </span><code data-code>        self.propagate([<span class="tk-s">b"DEL"</span>, key])
 </code></pre></div>
 <h2 id="step-2-transactions-stay-whole"><span class="step">Step 2</span>Transactions stay whole</h2>
-<p>A crash in the middle of a transaction must not bring back half of it. Collect its changes first, then write them between <code>MULTI</code> and <code>EXEC</code>.</p>
+<p>If the server crashes in the middle of writing a transaction, you don’t want half of it back after the restart. So collect all its changes first, and then write them out between <code>MULTI</code> and <code>EXEC</code>.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.run_queue</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.run_queue"><code data-code>    <span class="tk-k">def</span> run_queue(self, session, queue):
         <span class="tk-s">"""No other client can get in: this never goes back to the loop."""</span>
         self.batch, replies = [], []
@@ -118,14 +118,14 @@
         <span class="tk-k">return</span> replies
 </code></pre></div>
 <h2 id="step-3-the-file"><span class="step">Step 3</span>The file</h2>
-<p>Redis keeps its log in a folder with a <em>manifest</em>, a small text file that names the log files in use. Yours names one:</p>
+<p>Redis keeps its log in a folder, next to a small text file called a <em>manifest</em> that lists which log files are in use. Yours only ever lists one:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>appendonlydir/
   appendonly.aof.manifest        file appendonly.aof.1.incr.aof seq 1 type i
   appendonly.aof.1.incr.aof      the commands
 </code></pre></div>
-<p>A crash can also leave half a command at the end of the log, because the write itself was cut short. When you load the file, stop after the last command that is complete and not inside an open transaction. Then cut the rest off.</p>
-<figure class="fig" id="torn"><span class="fig-label">FIG_021</span><div class="fig-body" data-fig="torn"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>A torn ending</b> Drag the slider to the place where the power went out, and see what is kept.</figcaption></figure>
-<div class="trap"><p><strong>Trap.</strong> Do cut the file. If you only skip the broken piece, your next write lands right behind it and makes the whole end unreadable.</p></div>
+<p>The crash can also hit while the log itself is being written, and then the file ends with half a command. When you load it, stop after the last command that’s complete and isn’t part of an unfinished transaction, and cut off whatever comes after that.</p>
+<figure class="fig" id="torn"><span class="fig-label">FIG_021</span><div class="fig-body" data-fig="torn"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>A torn ending</b> Drag the slider to the point where the power went out and see how much is kept.</figcaption></figure>
+<div class="trap"><p><strong>Trap.</strong> Make sure you really cut the file. If you just skip the broken piece while reading, your next write lands right behind it, and then the server can’t read that one either.</p></div>
 <div class="excerpt"><header><span><b>aof.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="aof.py: New file"><code data-code><span class="tk-s">"""The append-only file: every change, in order."""</span>
 <span class="tk-k">import</span> os
 <span class="tk-k">import</span> time
@@ -198,10 +198,10 @@
         print(<span class="tk-s">f"</span><span class="tk-s">Dropping </span>{len(data) - good}<span class="tk-s"> bytes of an unfinished write</span><span class="tk-s">"</span>)
         os.truncate(path, good)
 </code></pre></div>
-<p><code>replay</code> uses the normal <code>dispatch</code>. So <code>MULTI</code> queues as usual, and an unfinished transaction never runs.</p>
+<p><code>replay</code> sends everything through the normal <code>dispatch</code>. <code>MULTI</code> queues as it always does, and a transaction that never got its <code>EXEC</code> never runs.</p>
 <h2 id="step-4-time-stands-still-while-loading"><span class="step">Step 4</span>Time stands still while loading</h2>
-<p>Imagine this log: <code>SET n 1 PXAT &lt;noon&gt;</code>, then <code>INCR n</code>. You restart after noon. If deadlines counted during the replay, <code>n</code> would die before the <code>INCR</code>, and <code>INCR</code> would create a new <code>n</code> without a deadline. A dead key would come back to life.</p>
-<p>So ignore deadlines while loading. If a key had expired while the server was running, the log contains its <code>DEL</code>. Afterwards, the clock counts again.</p>
+<p>This one’s sneaky. Say the log contains <code>SET n 1 PXAT &lt;noon&gt;</code> followed by <code>INCR n</code>, and you restart the server after lunch. If deadlines counted during the replay, <code>n</code> would die before the <code>INCR</code>, and then <code>INCR</code> would create a brand new <code>n</code> with no deadline at all. You’d have brought a dead key back to life.</p>
+<p>So ignore deadlines while loading. If a key did expire while the server was running, its <code>DEL</code> is in the log anyway. When you’re done loading, the clock counts again.</p>
 <div class="excerpt"><header><span><b>store.py</b> <span class="do">Add to the function Store.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="store.py: Add to the function Store.__init__"><span class="ctx">class Store:
     def __init__(self, on_change, on_expire):
         ...
@@ -214,7 +214,7 @@
         <span class="tk-k">return</span> deadline <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> deadline &lt;= now_ms()
 </code></pre></div>
 <h2 id="step-5-connect-it"><span class="step">Step 5</span>Connect it</h2>
-<p>Load before you listen, so that no client sees a half-filled server.</p>
+<p>Load everything before you start listening. Otherwise the first clients would see a store that’s only half full.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the class Server</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the class Server"><span class="ctx">class Server:
     ...
 </span><code data-code>    <span class="tk-k">def</span> load(self):
@@ -252,7 +252,7 @@
     parser.add_argument(<span class="tk-s">"--appendfsync"</span>, default=<span class="tk-s">"everysec"</span>,
                         choices=[<span class="tk-s">"always"</span>, <span class="tk-s">"everysec"</span>, <span class="tk-s">"no"</span>])
 </code></pre></div>
-<p>Clients can ask for these settings with <code>CONFIG GET</code>:</p>
+<p>Clients can look up these settings with <code>CONFIG GET</code>:</p>
 <div class="excerpt"><header><span><b>basic.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="basic.py: Add to the end"><code data-code>VISIBLE = {<span class="tk-s">"port"</span>, <span class="tk-s">"dir"</span>, <span class="tk-s">"dbfilename"</span>, <span class="tk-s">"appendonly"</span>, <span class="tk-s">"appenddirname"</span>,
            <span class="tk-s">"appendfilename"</span>, <span class="tk-s">"appendfsync"</span>}
 
@@ -271,7 +271,7 @@
 <div class="excerpt"><header><span><b>basic.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="basic.py: Add to the imports"><code data-code><span class="tk-k">from</span> resp <span class="tk-k">import</span> ReplyError
 </code></pre></div>
 <h2 id="see-it-work">See it work</h2>
-<p>This time start the server with a log:</p>
+<p>Start the server with a log this time:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python workspace/main.py --appendonly yes --dir workspace
 </code></pre></div>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
@@ -280,21 +280,21 @@ OK
 6379&gt; DECR stock
 (number) 11
 </code></pre></div>
-<p>Now stop the server with Ctrl+C, start it again with the same command, and ask for <code>stock</code>. Then open the file in <code>workspace/appendonlydir</code> with a text editor. You can read every word of it.</p>
+<p>Now stop the server with Ctrl+C, start it again with the same command, and ask for <code>stock</code>. It’s still there. Have a look at the file in <code>workspace/appendonlydir</code> with a text editor, too. You’ll be able to read every word of it.</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 10
 </code></pre></div>
-<p>The checker kills your server without warning and starts it again.</p>
+<p>For this chapter, the checker kills your server without any warning and then starts it again.</p>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">Redis replied OK to a write, and then the power failed. Is the write safe?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">It depends on <code>appendfsync</code>. With <code>always</code> the log is forced onto the disk after each write, so it is safe. With <code>everysec</code>, the default, the last second or so may be lost. With <code>no</code>, the operating system decides. If only the Redis process crashes, nothing is lost in any of these cases, because the system already has the data.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">Redis replied OK to a write, and then the power failed. Is the write safe?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">It depends on <code>appendfsync</code>. With <code>always</code>, the log is forced onto the disk after every write, so it’s safe. With <code>everysec</code>, the default, you might lose the last second or so. With <code>no</code>, it’s up to the operating system. If only the Redis process crashes and the machine stays up, you don’t lose anything with any of them, because the system already has the data.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
 <details><summary>Why log a command after running it, and not before?</summary>
-<p>Only afterwards do you know whether it changed anything, which ID was chosen and who got the item.</p>
+<p>Because you don’t know enough before. Only afterwards can you tell whether it changed anything, which ID was picked and who got the item.</p>
 </details>
-<details><summary>One counter goes up all day. How long does the log get?</summary>
-<p>As long as the number of changes. Redis therefore rewrites its log from time to time: it saves the current data as a new starting point and begins an empty log behind it. The finished server in <code>reference/</code> does that with <code>BGREWRITEAOF</code>.</p>
+<details><summary>One counter goes up all day long. How big does the log get?</summary>
+<p>It gets an entry for every single change, even though all you need is the last number. Redis rewrites its log every now and then for that reason: it saves the data as it is now as a new starting point, and begins an empty log behind it. The finished server in <code>reference/</code> can do that too, with <code>BGREWRITEAOF</code>.</p>
 </details>
 <details><summary>Why is nothing logged while the log is being replayed?</summary>
-<p>The commands are already in the file. Logging them again would double it at every start.</p>
+<p>Those commands are already in the file. If you logged them again, the file would double in size every time you started the server.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 10</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="10_append_log" hidden>Mark as done</button></div>
 </div>

@@ -1,20 +1,20 @@
 # 10. Survive a crash
 
-Write down every change, so that the data comes back after a restart.
+Write down every change, so your data is still there after a restart.
 
-Someone trips over a cable. The computer goes dark, and with it goes every value in memory: the sessions, the queue, the board. Nightowl's first question afterwards is "why was none of this written down?"
+Somebody trips over a cable. The computer goes dark, and everything your server had in memory goes with it: the logins, the queue, the board. The first thing they ask at Nightowl is why nobody wrote any of it down.
 
-So keep a diary. After every command that changes something, add that command to the end of a file. When the server starts, it reads the file from the top and runs the commands again. This file is called the *append-only file*, or AOF.
+Fair question. Let's keep a diary. Whenever a command changes something, you add that command to the end of a file, and when the server starts, it reads the file from the top and runs everything again. Redis calls it the *append-only file*, or AOF.
 
-You already have most of the parts. The commands are written in RESP, and `take_command` from chapter 1 can read them back.
+You've already built most of this without knowing it. The commands go into the file as RESP, and `take_command` from chapter 1 can read them back out.
 
 ## Three places a write can be
 
-"Written to a file" is less certain than it sounds. The operating system first keeps the data in its own memory and puts it on the disk a little later. To force it onto the disk at once there is `fsync`, and that is slow.
+You'd think that once you've written something to a file, it's safe. It isn't quite. The operating system keeps the data in its own memory for a while and puts it on the disk when it gets around to it. You can force it to do that right now with `fsync`, but it's slow.
 
-[Figure: What survives?](https://jeyavardhan-l.github.io/creating-redis/append-log.html#crash) Send some writes, then crash the program or cut the power. Compare the three settings for fsync.
+[Figure: What survives?](https://jeyavardhan-l.github.io/creating-redis/append-log.html#crash) Send some writes, then crash the program or cut the power. Try it with each of the three fsync settings.
 
-If only your program crashes, the operating system still has the data, and nothing is lost. If the power fails, whatever was not on the disk yet is gone. Redis lets the user choose:
+If only your program crashes, the operating system still has the data, so you lose nothing. If the power goes out, you lose whatever hadn't reached the disk. Redis leaves it to you how much of that risk to take:
 
 | `--appendfsync` | When it syncs | A power cut can cost |
 |---|---|---|
@@ -22,11 +22,11 @@ If only your program crashes, the operating system still has the data, and nothi
 | `everysec` | Once a second | About one second of writes |
 | `no` | When the system likes | Everything since then |
 
-`everysec` is the default, and it is what most people want.
+The default is `everysec`, and most people should leave it that way.
 
-## Write what happened, not what was asked
+## Write down what happened
 
-Some commands would mean something else if you ran them again tomorrow:
+You can't always log a command the way the client sent it, because some commands would do something different if you ran them again tomorrow:
 
 | The client sent | Write this |
 |---|---|
@@ -36,11 +36,11 @@ Some commands would mean something else if you ran them again tomorrow:
 | `SET k v NX`, and it did nothing | Nothing |
 | A key expired | `DEL k` |
 
-That explains the `log_as` lines you have been writing since chapter 2. Now something reads them.
+And that's what all those `log_as` lines were for. You've been leaving notes since chapter 2, and now somebody finally reads them.
 
 ## Step 1: notice a change
 
-The store sets `changed` on every change. Before a command, clear it. Afterwards, look at it. If something changed, pass the command on, or its `log_as` version. This is safer than a list of "commands that write", because a write that did nothing is left out too.
+The store sets `changed` whenever something changes. So clear it before each command and look at it afterwards. If something did change, pass on the command, or its `log_as` version if there is one. You could also keep a list of commands that write, but then you'd be logging every write that ended up doing nothing.
 
 ```python replace server.py Server.call
     def call(self, session, command, words):
@@ -88,7 +88,7 @@ def encode_command(words):
                    for word in words])
 ```
 
-A client that was waiting gets its item outside of `call`, so that has to be recorded as well:
+A client that was waiting gets its item somewhere outside of `call`, so that needs recording too:
 
 ```python replace server.py Server.serve_waiting
     def serve_waiting(self):
@@ -100,7 +100,7 @@ A client that was waiting gets its item outside of `call`, so that has to be rec
                     connection.end_wait(reply)
 ```
 
-And a key that dies of old age leaves a `DEL`:
+And when a key dies of old age, it leaves a `DEL` behind:
 
 ```python extend server.py Server.key_expired
         self.propagate([b"DEL", key])
@@ -108,7 +108,7 @@ And a key that dies of old age leaves a `DEL`:
 
 ## Step 2: transactions stay whole
 
-A crash in the middle of a transaction must not bring back half of it. Collect its changes first, then write them between `MULTI` and `EXEC`.
+If the server crashes in the middle of writing a transaction, you don't want half of it back after the restart. So collect all its changes first, and then write them out between `MULTI` and `EXEC`.
 
 ```python replace server.py Server.run_queue
     def run_queue(self, session, queue):
@@ -129,7 +129,7 @@ A crash in the middle of a transaction must not bring back half of it. Collect i
 
 ## Step 3: the file
 
-Redis keeps its log in a folder with a *manifest*, a small text file that names the log files in use. Yours names one:
+Redis keeps its log in a folder, next to a small text file called a *manifest* that lists which log files are in use. Yours only ever lists one:
 
 ```
 appendonlydir/
@@ -137,11 +137,11 @@ appendonlydir/
   appendonly.aof.1.incr.aof      the commands
 ```
 
-A crash can also leave half a command at the end of the log, because the write itself was cut short. When you load the file, stop after the last command that is complete and not inside an open transaction. Then cut the rest off.
+The crash can also hit while the log itself is being written, and then the file ends with half a command. When you load it, stop after the last command that's complete and isn't part of an unfinished transaction, and cut off whatever comes after that.
 
-[Figure: A torn ending](https://jeyavardhan-l.github.io/creating-redis/append-log.html#torn) Drag the slider to the place where the power went out, and see what is kept.
+[Figure: A torn ending](https://jeyavardhan-l.github.io/creating-redis/append-log.html#torn) Drag the slider to the point where the power went out and see how much is kept.
 
-> **Trap.** Do cut the file. If you only skip the broken piece, your next write lands right behind it and makes the whole end unreadable.
+> **Trap.** Make sure you really cut the file. If you just skip the broken piece while reading, your next write lands right behind it, and then the server can't read that one either.
 
 ```python new aof.py
 """The append-only file: every change, in order."""
@@ -217,13 +217,13 @@ def replay(path, server, session):
         os.truncate(path, good)
 ```
 
-`replay` uses the normal `dispatch`. So `MULTI` queues as usual, and an unfinished transaction never runs.
+`replay` sends everything through the normal `dispatch`. `MULTI` queues as it always does, and a transaction that never got its `EXEC` never runs.
 
 ## Step 4: time stands still while loading
 
-Imagine this log: `SET n 1 PXAT <noon>`, then `INCR n`. You restart after noon. If deadlines counted during the replay, `n` would die before the `INCR`, and `INCR` would create a new `n` without a deadline. A dead key would come back to life.
+This one's sneaky. Say the log contains `SET n 1 PXAT <noon>` followed by `INCR n`, and you restart the server after lunch. If deadlines counted during the replay, `n` would die before the `INCR`, and then `INCR` would create a brand new `n` with no deadline at all. You'd have brought a dead key back to life.
 
-So ignore deadlines while loading. If a key had expired while the server was running, the log contains its `DEL`. Afterwards, the clock counts again.
+So ignore deadlines while loading. If a key did expire while the server was running, its `DEL` is in the log anyway. When you're done loading, the clock counts again.
 
 ```python extend store.py Store.__init__
         self.ignore_deadlines = False
@@ -239,7 +239,7 @@ So ignore deadlines while loading. If a key had expired while the server was run
 
 ## Step 5: connect it
 
-Load before you listen, so that no client sees a half-filled server.
+Load everything before you start listening. Otherwise the first clients would see a store that's only half full.
 
 ```python inside server.py Server
     def load(self):
@@ -284,7 +284,7 @@ from aof import AppendLog
                         choices=["always", "everysec", "no"])
 ```
 
-Clients can ask for these settings with `CONFIG GET`:
+Clients can look up these settings with `CONFIG GET`:
 
 ```python add basic.py
 VISIBLE = {"port", "dir", "dbfilename", "appendonly", "appenddirname",
@@ -309,7 +309,7 @@ from resp import ReplyError
 
 ## See it work
 
-This time start the server with a log:
+Start the server with a log this time:
 
 ```
 python workspace/main.py --appendonly yes --dir workspace
@@ -323,33 +323,33 @@ OK
 (number) 11
 ```
 
-Now stop the server with Ctrl+C, start it again with the same command, and ask for `stock`. Then open the file in `workspace/appendonlydir` with a text editor. You can read every word of it.
+Now stop the server with Ctrl+C, start it again with the same command, and ask for `stock`. It's still there. Have a look at the file in `workspace/appendonlydir` with a text editor, too. You'll be able to read every word of it.
 
 ```
 python check.py 10
 ```
 
-The checker kills your server without warning and starts it again.
+For this chapter, the checker kills your server without any warning and then starts it again.
 
 ## Say it out loud
 
 **In:** Redis replied OK to a write, and then the power failed. Is the write safe?
 
-**Out:** It depends on `appendfsync`. With `always` the log is forced onto the disk after each write, so it is safe. With `everysec`, the default, the last second or so may be lost. With `no`, the operating system decides. If only the Redis process crashes, nothing is lost in any of these cases, because the system already has the data.
+**Out:** It depends on `appendfsync`. With `always`, the log is forced onto the disk after every write, so it's safe. With `everysec`, the default, you might lose the last second or so. With `no`, it's up to the operating system. If only the Redis process crashes and the machine stays up, you don't lose anything with any of them, because the system already has the data.
 
 ## Test yourself
 
 <details><summary>Why log a command after running it, and not before?</summary>
 
-Only afterwards do you know whether it changed anything, which ID was chosen and who got the item.
+Because you don't know enough before. Only afterwards can you tell whether it changed anything, which ID was picked and who got the item.
 </details>
 
-<details><summary>One counter goes up all day. How long does the log get?</summary>
+<details><summary>One counter goes up all day long. How big does the log get?</summary>
 
-As long as the number of changes. Redis therefore rewrites its log from time to time: it saves the current data as a new starting point and begins an empty log behind it. The finished server in `reference/` does that with `BGREWRITEAOF`.
+It gets an entry for every single change, even though all you need is the last number. Redis rewrites its log every now and then for that reason: it saves the data as it is now as a new starting point, and begins an empty log behind it. The finished server in `reference/` can do that too, with `BGREWRITEAOF`.
 </details>
 
 <details><summary>Why is nothing logged while the log is being replayed?</summary>
 
-The commands are already in the file. Logging them again would double it at every start.
+Those commands are already in the file. If you logged them again, the file would double in size every time you started the server.
 </details>

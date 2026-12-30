@@ -16,9 +16,9 @@
       next.textContent = stage === 3 ? "Done" : "Next";
       picks.forEach((b) => (b.disabled = stage > 0));
       say.say([`Which show sold 150 more tickets? Pick one.`,
-        job && `<b>1. Look up the old score.</b> The dictionary knows it at once: ${job.name} has ${job.old}.`,
-        job && `<b>2. Find the old pair and take it out.</b> We look for (${job.old}, ${job.name}). The list is sorted, so halving finds it quickly. Without the old score we would have to read the whole list.`,
-        job && `<b>3. Write the new score into both.</b> ${job.name} now has ${job.now}, and in the list it stands at place ${order(scores).findIndex(([n]) => n === job.name) + 1} of 4.`][stage]);
+        job && `<b>1. Look up the old score.</b> The dictionary has it right away: ${job.name} is at ${job.old}.`,
+        job && `<b>2. Find the old pair and take it out.</b> We know we want (${job.old}, ${job.name}), and since the list is sorted, halving finds it fast. If we didn't know the old score, we'd have to read the whole list.`,
+        job && `<b>3. Write the new score into both.</b> ${job.name} is now at ${job.now}, and in the list it has place ${order(scores).findIndex(([n]) => n === job.name) + 1} of 4.`][stage]);
     }
     const reset = () => { scores = { echo: 95, luna: 120, nova: 210, volt: 340 }; job = null; stage = 0; draw(); };
     body.append(controls(label("Sell 150 for"), ...picks), el("div", { class: "pair" },
@@ -47,9 +47,9 @@
         c.setAttribute("aria-label", `look for ${items[i]}`);
       });
       next.textContent = done ? "Start again" : trail.length ? "Look again" : "Look in the middle";
-      say.say(!last ? `Looking for <b>${target}</b> among ${items.length} numbers. Click another number to look for that one.`
-        : `<span class="tag">Look ${trail.length}</span>${items[last.middle]} is ${last.smaller ? `smaller than ${target}, so it and everything to its left is out.` : items[last.middle] === target ? `the number itself. Its place is here or further left, so everything to the right is out.` : `larger than ${target}, so everything to its right is out.`}`
-          + (done ? ` <span class="good">Only one place is left.</span> ${trail.length} looks for ${items.length} numbers.` : ""));
+      say.say(!last ? `Looking for <b>${target}</b> among ${items.length} numbers. You can click any other number to look for that instead.`
+        : `<span class="tag">Look ${trail.length}</span>${items[last.middle]} is ${last.smaller ? `smaller than ${target}, so you can forget it and everything to its left.` : items[last.middle] === target ? `the number itself. Its place is here or further left, so you can forget everything to the right.` : `larger than ${target}, so you can forget everything to its right.`}`
+          + (done ? ` <span class="good">There's only one place left.</span> It took ${trail.length} looks for ${items.length} numbers.` : ""));
     }
     body.append(row, say, controls(next));
     draw();
@@ -75,13 +75,13 @@
       for (;;) {
         const next = inLane(l)[inLane(l).indexOf(at) + 1];
         if (next && value(next) <= goal) {
-          steps.push({ at: next, from: at, say: `The next stop in this lane is ${value(next)}. That is not too far, so go there.` });
+          steps.push({ at: next, from: at, say: `The next stop in this lane is ${value(next)}. That isn't too far, so go there.` });
           at = next;
           if (value(at) === goal) break;
         } else {
           l--;
           const down = at.replace(/\d$/, l);
-          steps.push({ at: down, from: at, say: next ? `The next stop would be ${value(next)}. Too far, so drop one lane.` : "The lane ends here, so drop one lane." });
+          steps.push({ at: down, from: at, say: next ? `The next stop would be ${value(next)}, which is too far. Drop down a lane.` : "This lane ends here, so drop down to the next one." });
           at = down;
         }
       }
@@ -141,9 +141,9 @@
       more.disabled = cuts === MOST;
       less.disabled = cuts === 0;
       const side = cuts % 2 ? ["left", "right"] : ["bottom", "top"], wide = Math.round(40075 / 2 ** Math.ceil(cuts / 2));
-      say.say(cuts === 0 ? "The whole world is one cell. Press Cut."
+      say.say(cuts === 0 ? "Right now the whole world is one cell. Press Cut."
         : `Cut ${cuts}: ${name || "your point"} is in the <b>${side[digits.at(-1)]}</b> half, so write ${digits.at(-1)}. The number so far is <b>${parseInt(digits.join(""), 2)}</b>, and the cell is ${wide.toLocaleString("en")} km wide at the equator.`
-          + (cuts === MOST ? " Redis goes on like this until it has 52 digits." : ""));
+          + (cuts === MOST ? " Redis keeps going like this until it has 52 digits." : ""));
     }
     body.append(controls(label("Go to"), ...Object.keys(cities).map((c) => chip(c, () => { [lon, lat] = cities[c]; name = c; draw(); }))), map,
       el("div", { style: "height:18px" }), lane("The number", bits), say, controls(more, less));
@@ -177,9 +177,9 @@
       kids.push(el("span", { class: "circle", style: `left:${(x / COLS) * 100}%;top:${(y / ROWS) * 100}%;width:${((2 * R) / COLS) * 100}%` }));
       field.replaceChildren(...kids);
       const many = (n) => `${n} venue${n === 1 ? "" : "s"}`;
-      say.say(missed ? `<span class="bad">Missed ${many(missed)}.</span> ${missed === 1 ? "It is" : "They are"} inside the circle but in another square, and we did not look there.`
-        : all ? `<span class="good">Found all ${many(found)}.</span> The circle is smaller than a square, so it can never reach past the neighbours.`
-        : `Found ${many(found)}. This time the one square was enough. Move the circle to a border and see.`);
+      say.say(missed ? `<span class="bad">Missed ${many(missed)}.</span> ${missed === 1 ? "It is" : "They are"} inside the circle but in a different square, and we never looked there.`
+        : all ? `<span class="good">Found all ${many(found)}.</span> The circle is smaller than a square, so it can't reach any further than the neighbours.`
+        : `Found ${many(found)}. One square was enough this time. Move the circle onto a border and see what happens.`);
     }
     body.append(controls(label("Search"), choice(["1 square", "9 squares"], (i) => { all = i === 1; draw(); })), field, say);
     draw();
@@ -201,7 +201,7 @@
         c.setAttribute("aria-label", `bit ${i}, now ${on ? 1 : 0}`);
       });
       text.textContent = bytes.map((b) => (b > 31 && b < 127 ? String.fromCharCode(b) : `\\x${b.toString(16).padStart(2, "0")}`)).join("");
-      say.say(`<span class="tag">Bit ${last}</span>${last} divided by 8 is <b>${last >> 3}</b>, rest <b>${last % 8}</b>. So it is in byte ${last >> 3}, at place ${last % 8} from the left. That place is worth ${128 >> last % 8}, and byte ${last >> 3} is now ${bytes[last >> 3]} in all.`);
+      say.say(`<span class="tag">Bit ${last}</span>${last} divided by 8 is <b>${last >> 3}</b>, remainder <b>${last % 8}</b>. So you'll find it in byte ${last >> 3}, at place ${last % 8} from the left, which is worth ${128 >> last % 8}. All of byte ${last >> 3} now adds up to ${bytes[last >> 3]}.`);
     }
     body.append(el("div", { class: "trio" }, byte(0), byte(1), byte(2)), say, el("div", { class: "controls" }, label("GET shows"), text));
     draw();
@@ -238,14 +238,14 @@
     const MOST = 7;
     let size, readers;
     const log = el("div", { class: "cells slot" }), lanes = el("div"), say = readout();
-    const add = btn("Add a sale", () => { size++; draw(`Entry ${size}-0 is at the end of the log. The server tells nobody. Each reader asks when it is ready.`); }, "main");
-    const join = btn("A new reader joins", () => { readers.push({ name: "Fraud check", seen: 0 }); draw("The new reader starts at 0, so it can still read everything from the beginning."); });
+    const add = btn("Add a sale", () => { size++; draw(`Entry ${size}-0 goes on the end of the log. The server doesn't tell anybody. Readers ask when they're ready.`); }, "main");
+    const join = btn("A new reader joins", () => { readers.push({ name: "Fraud check", seen: 0 }); draw("The new reader starts at 0, so it can still read the whole log from the beginning."); });
     const reads = el("span", { class: "controls", style: "margin:0" });
     function read(reader) {
       const news = size - reader.seen, from = reader.seen;
       reader.seen = size;
-      draw(news ? `<span class="tag">XREAD STREAMS sales ${from}-0</span>${reader.name} asked for everything after ${from}-0 and got ${news} ${news === 1 ? "entry" : "entries"}. The log is unchanged.`
-        : `${reader.name} has already seen everything. It could wait for the next entry with BLOCK.`);
+      draw(news ? `<span class="tag">XREAD STREAMS sales ${from}-0</span>${reader.name} asked for everything after ${from}-0 and got ${news} ${news === 1 ? "entry" : "entries"}. The log itself hasn't changed.`
+        : `${reader.name} has already seen everything. If it wanted to wait for the next one, it could use BLOCK.`);
     }
     function draw(text) {
       log.replaceChildren(...Array.from({ length: size }, (_, i) => cell(`${i + 1}-0`, "long wash")));
@@ -256,7 +256,7 @@
       join.hidden = readers.length > 2;
       say.say(text);
     }
-    const reset = () => { size = 2; readers = [{ name: "Emails", seen: 0 }, { name: "Board", seen: 0 }]; draw("Two sales are in the log, and nobody has read them yet."); };
+    const reset = () => { size = 2; readers = [{ name: "Emails", seen: 0 }, { name: "Board", seen: 0 }]; draw("There are two sales in the log, and nobody has read them yet."); };
     body.append(controls(add, reads), lane("The log", log), lanes, say, controls(join, btn("Start again", reset)));
     reset();
   };
@@ -268,18 +268,18 @@
     const low = "The ID specified in XADD is equal or smaller than the target stream top item";
     function answer(text) {
       const bad = (error, why) => ({ error, why });
-      if (text === "*") return { id: [NOW, 0], why: `The clock says ${NOW}, and nothing in this stream has that time yet. So the sequence starts at 0.` };
+      if (text === "*") return { id: [NOW, 0], why: `The clock says ${NOW}, and this stream has nothing with that time yet, so the sequence starts at 0.` };
       const m = text.match(/^(\d{1,15})(?:-(\d{1,15}|\*))?$/);
       if (!m) return bad("Invalid stream ID specified as stream command argument", "An ID is two numbers with a dash between them.");
       const time = +m[1];
       if (m[2] === "*") {
-        if (time < last[0]) return bad(low, `Millisecond ${time} lies before the last entry, so no sequence number can help.`);
-        return time === last[0] ? { id: [time, last[1] + 1], why: `The last entry has the same millisecond, so take its sequence and add one.` } : { id: [time, 0], why: `Millisecond ${time} is new, so the sequence starts at 0.` };
+        if (time < last[0]) return bad(low, `Millisecond ${time} is before the last entry, and no sequence number can fix that.`);
+        return time === last[0] ? { id: [time, last[1] + 1], why: `The last entry is from the same millisecond, so take its sequence and add one.` } : { id: [time, 0], why: `Millisecond ${time} is new, so the sequence starts at 0.` };
       }
       const id = [time, +(m[2] || 0)];
-      if (!id[0] && !id[1]) return bad("The ID specified in XADD must be greater than 0-0", "0-0 means \"before everything\", so no entry may have it.");
-      if (id[0] < last[0] || (id[0] === last[0] && id[1] <= last[1])) return bad(low, `${id.join("-")} is not above 5-2. A reader that is already past that point would never see it.`);
-      return { id, why: "It is above 5-2, so it is accepted as it is. Gaps are allowed." };
+      if (!id[0] && !id[1]) return bad("The ID specified in XADD must be greater than 0-0", "0-0 means \"before everything\", so no entry can have it.");
+      if (id[0] < last[0] || (id[0] === last[0] && id[1] <= last[1])) return bad(low, `${id.join("-")} isn't above 5-2. A reader that's already past that point would never see it.`);
+      return { id, why: "It's above 5-2, so it goes in just like that. Gaps are fine." };
     }
     function draw() {
       const got = field.value.trim() && answer(field.value.trim());

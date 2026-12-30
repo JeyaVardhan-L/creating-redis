@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>5. Concerts near me · Build Redis</title>
-<meta name="description" content="Turn a place on the map into one number, so the sorted set can hold it.">
+<meta name="description" content="Turn a place on the map into a single number, so your sorted set can store it.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/geo.html">
 <meta property="og:title" content="5. Concerts near me · Build Redis">
-<meta property="og:description" content="Turn a place on the map into one number, so the sorted set can hold it.">
+<meta property="og:description" content="Turn a place on the map into a single number, so your sorted set can store it.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/geo.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,17 +26,17 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">05 &middot; Concerts near me</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 05</span><h1>Concerts near me</h1><p class="lede">Turn a place on the map into one number, so the sorted set can hold it.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 05</span><h1>Concerts near me</h1><p class="lede">Turn a place on the map into a single number, so your sorted set can store it.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#cut-the-map-in-half-again-and-again">Cut the map in half, again and again</a></li><li><a href="#step-1-from-degrees-to-a-cell">Step 1: from degrees to a cell</a></li><li><a href="#step-2-weave-the-two-together">Step 2: weave the two together</a></li><li><a href="#step-3-distance-on-a-ball">Step 3: distance on a ball</a></li><li><a href="#step-4-store-and-look-up">Step 4: store and look up</a></li><li><a href="#step-5-search">Step 5: search</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#searching-faster">Searching faster</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>“What is on within 20 kilometres of here?” is the button Nightowl’s visitors press most. A venue has two numbers, longitude and latitude. A sorted set can only order by one.</p>
-<p>What if you could fold the two into a single number, in such a way that places close together usually get numbers close together? Then you would need no new kind of storage at all. That is what Redis does, and the number is called a <em>geohash</em>.</p>
+<p>The button Nightowl’s visitors press most is “what’s on within 20 kilometres of here?”. A venue has two numbers, a longitude and a latitude, and a sorted set can only order things by one.</p>
+<p>So can you squeeze two numbers into one, and do it in a way that places close together usually end up with numbers close together? You can, and then you don’t need a new kind of storage at all. Redis does it like this too, and calls the number a <em>geohash</em>.</p>
 <h2 id="cut-the-map-in-half-again-and-again">Cut the map in half, again and again</h2>
-<p>Cut the world down the middle. Is the place in the left half or the right half? Write 0 for left and 1 for right. Now cut that half across: 0 for the bottom, 1 for the top. Go on, left or right, bottom or top, and each cut adds one binary digit, a <em>bit</em>.</p>
-<figure class="fig" id="geocells"><span class="fig-label">FIG_012</span><div class="fig-body" data-fig="geocells"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Folding a map into a number</b> Click anywhere on the map, then add cuts one by one. The square shrinks around your point and the number grows.</figcaption></figure>
-<p>After 26 cuts each way you have 52 bits and a cell less than a metre wide. Why 52? A score is a 64-bit decimal number, and that kind of number holds whole numbers exactly up to 53 bits.</p>
+<p>Start with the whole world and cut it down the middle. If your place is in the left half, write down 0, and if it’s in the right half, write 1. Take that half and cut it across, with 0 for the bottom and 1 for the top. Then left and right again, and so on. Every cut gives you one more binary digit, a <em>bit</em>.</p>
+<figure class="fig" id="geocells"><span class="fig-label">FIG_012</span><div class="fig-body" data-fig="geocells"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Folding a map into a number</b> Click anywhere on the map, then add cuts one at a time. The box closes in on your point while the number gets longer.</figcaption></figure>
+<p>After 26 cuts in each direction you have 52 bits, and your box is less than a metre wide. Redis stops at 52 because scores are 64-bit decimal numbers, and those can only hold whole numbers exactly up to 53 bits.</p>
 <h2 id="step-1-from-degrees-to-a-cell"><span class="step">Step 1</span>From degrees to a cell</h2>
-<p>Longitude runs from -180 to 180. Latitude runs from -85.05 to 85.05, because that is where the square map ends. Scale each to a whole number with 26 bits.</p>
+<p>Longitude goes from -180 to 180. Latitude goes from -85.05 to 85.05, which looks odd until you know that the square map used on the web ends there. Scale each of them to a whole number with 26 bits.</p>
 <div class="excerpt"><header><span><b>geo.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: New file"><code data-code><span class="tk-s">"""Places, kept in a sorted set. The score is a 52-bit geohash."""</span>
 <span class="tk-k">from</span> math <span class="tk-k">import</span> asin, cos, radians, sin, sqrt
 
@@ -59,7 +59,7 @@ CUTS = 26                           <span class="tk-c"># in each direction</span
     <span class="tk-k">return</span> (cell + 0.5) / 2**CUTS * (2 * limit) - limit
 </code></pre></div>
 <h2 id="step-2-weave-the-two-together"><span class="step">Step 2</span>Weave the two together</h2>
-<p>The bits have to take turns: one from the longitude, one from the latitude, and so on. Longitude’s bits go to the odd places and latitude’s to the even ones, counting from the right.</p>
+<p>The bits have to take turns, one from the longitude and one from the latitude. Counting from the right and starting at 0, latitude gets the even places and longitude gets the odd ones.</p>
 <div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code><span class="tk-k">def</span> weave(even, odd):
     result = 0
     <span class="tk-k">for</span> bit <span class="tk-k">in</span> range(CUTS):
@@ -83,8 +83,8 @@ CUTS = 26                           <span class="tk-c"># in each direction</span
     <span class="tk-k">return</span> (from_cell(unweave(number &gt;&gt; 1), LON),
             from_cell(unweave(number), LAT))
 </code></pre></div>
-<p>Going back gives the middle of the cell. It is off by less than a metre from what you stored, and that is expected.</p>
-<p>The Redis manual uses the city of Palermo as an example, and its documented score is a good test:</p>
+<p>When you go back from a number to a place, you get the middle of the cell, which is up to a metre away from what you stored. Redis does the same, so don’t go hunting for a bug.</p>
+<p>The Redis manual uses the city of Palermo as its example and gives its score, so let’s check ours against it:</p>
 <div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> geo <span class="tk-k">import</span> geohash, place, weave
 
 <span class="tk-k">assert</span> weave(0b11, 0b00) == 0b0101
@@ -94,9 +94,9 @@ lon, lat = place(3479099956230698)
 <span class="tk-k">assert</span> abs(lon - 13.361389) &lt; 0.00001
 <span class="tk-k">assert</span> abs(lat - 38.115556) &lt; 0.00001
 </code></pre></div>
-<p>If the third line fails, longitude and latitude are probably swapped. In Redis longitude always comes first.</p>
+<p>If the third <code>assert</code> fails, you’ve most likely swapped longitude and latitude. Redis always puts longitude first, which is the opposite of what most map apps show you.</p>
 <h2 id="step-3-distance-on-a-ball"><span class="step">Step 3</span>Distance on a ball</h2>
-<p>The Earth is round, so the distance between two places is an arc. The <em>haversine</em> formula gives it. You do not need to remember it. What matters is to use the same size of Earth as Redis, or your last digits will differ.</p>
+<p>The Earth is round, so the distance between two places is an arc, and there’s a formula for it called <em>haversine</em>. You don’t need to memorise it. Just make sure you use the same size of Earth as Redis, or your last few digits won’t match.</p>
 <div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code>EARTH_RADIUS = 6372797.560856       <span class="tk-c"># metres, the value Redis uses</span>
 UNITS = {<span class="tk-s">b"M"</span>: 1.0, <span class="tk-s">b"KM"</span>: 1000.0, <span class="tk-s">b"FT"</span>: 0.3048, <span class="tk-s">b"MI"</span>: 1609.34}
 
@@ -115,7 +115,7 @@ catania = place(geohash(15.087269, 37.502669))
 <span class="tk-k">assert</span> <span class="tk-s">f"</span>{distance(palermo, catania):<span class="tk-s">.4f</span>}<span class="tk-s">"</span> == <span class="tk-s">"166274.1516"</span>
 </code></pre></div>
 <h2 id="step-4-store-and-look-up"><span class="step">Step 4</span>Store and look up</h2>
-<p><code>GEOADD</code> turns each place into a score and hands it to <code>add_all</code> from chapter 4. Check every place first, so that one bad pair changes nothing.</p>
+<p><code>GEOADD</code> turns every place into a score and passes them to <code>add_all</code> from chapter 4. As before, check all the places first, so one bad pair doesn’t leave you with half the job done.</p>
 <div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code><span class="tk-k">def</span> read_place(lon, lat):
     lon, lat = decimal(lon), decimal(lat)
     <span class="tk-k">if</span> abs(lon) &gt; LON <span class="tk-k">or</span> abs(lat) &gt; LAT:
@@ -159,7 +159,7 @@ catania = place(geohash(15.087269, 37.502669))
     <span class="tk-k">return</span> <span class="tk-s">f"</span>{metres / scale:<span class="tk-s">.4f</span>}<span class="tk-s">"</span>
 </code></pre></div>
 <h2 id="step-5-search"><span class="step">Step 5</span>Search</h2>
-<p><code>GEOSEARCH</code> takes a centre, a radius and some options in any order. Read the words one by one, then measure.</p>
+<p><code>GEOSEARCH</code> takes a centre, a radius and a few options, in whatever order the client feels like. Read the words one at a time, then measure.</p>
 <div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code><span class="tk-k">def</span> read_search(words, known):
     <span class="tk-s">"""Turn the words of GEOSEARCH into centre, radius, order and count."""</span>
     centre = radius = order = count = <span class="tk-k">None</span>
@@ -217,21 +217,21 @@ catania = place(geohash(15.087269, 37.502669))
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 5
 </code></pre></div>
 <h2 id="searching-faster">Searching faster</h2>
-<p>This search measures every venue. Redis does less work, and the geohash makes that possible. All places in one square share their first bits, so in the sorted set they stand next to each other. One square is one unbroken range.</p>
-<p>So pick squares about as wide as the circle, and look only there. But which ones?</p>
-<figure class="fig" id="neighbours"><span class="fig-label">FIG_013</span><div class="fig-body" data-fig="neighbours"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Why the neighbours matter</b> Drag the search circle to a border between squares. Then compare searching one square with searching all nine.</figcaption></figure>
-<p>Two venues on either side of a border can be metres apart and still have very different numbers. That is why Redis reads the square of the centre and its eight neighbours, and then measures the real distance to what it found.</p>
+<p>Your search measures the distance to every venue there is. Redis gets away with much less, thanks to the geohash. All the places in one square share the same first bits, so in the sorted set they stand right next to each other, and you can fetch a whole square as a single range.</p>
+<p>The idea, then, is to use squares about as wide as your search circle and only look inside those. That leaves the question of which squares.</p>
+<figure class="fig" id="neighbours"><span class="fig-label">FIG_013</span><div class="fig-body" data-fig="neighbours"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Why the neighbours matter</b> Drag the circle onto a border between two squares. Then compare searching one square with searching all nine.</figcaption></figure>
+<p>Two venues on opposite sides of a border can be metres apart and still have completely different numbers. So Redis reads the square you’re standing in plus the eight around it, and then measures the real distance to everything it found.</p>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How can Redis find nearby places without a special index?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">It turns each position into one number by cutting the map in half again and again and weaving the results together. Places in the same square share the start of that number, so a square is one range in a sorted set. A search reads the squares around the centre and then checks the real distances.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How can Redis find nearby places without a special index?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">It turns each position into one number by cutting the map in half over and over and weaving the results together. Places in the same square have numbers that start the same way, so a square is one range in a sorted set. A search reads the squares around the centre and then checks the real distances.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
 <details><summary>Does ZREM work on a key made with GEOADD?</summary>
-<p>Yes. It is an ordinary sorted set, so every sorted set command works on it. That is also why Redis has no command for removing a place.</p>
+<p>Yes. It’s an ordinary sorted set, so every sorted set command works on it. That’s also why Redis never got a separate command for removing a place.</p>
 </details>
-<details><summary>Do two places with close numbers have to be close on the map?</summary>
-<p>Usually they are, but not always. The number jumps at the border between two large squares. That is why the real distance has to be measured at the end.</p>
+<details><summary>If two places have close numbers, are they always close on the map?</summary>
+<p>Usually, but you can’t rely on it. The number jumps at the border between two large squares, and that’s why you have to measure the real distance at the end.</p>
 </details>
 <details><summary>How wide is one cell at the equator?</summary>
-<p>The equator is about 40,075 km long. Cut into 2^26 pieces, that is about 0.6 metres.</p>
+<p>The equator is about 40,075 km long. Cut that into 2^26 pieces and you get roughly 0.6 metres.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 5</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="05_geo" hidden>Mark as done</button></div>
 </div>

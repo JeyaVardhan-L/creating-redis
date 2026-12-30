@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>7. A log everyone can read · Build Redis</title>
-<meta name="description" content="Keep events in order, and let many readers follow at their own speed.">
+<meta name="description" content="Keep events in order, and let any number of readers follow at their own speed.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/streams.html">
 <meta property="og:title" content="7. A log everyone can read · Build Redis">
-<meta property="og:description" content="Keep events in order, and let many readers follow at their own speed.">
+<meta property="og:description" content="Keep events in order, and let any number of readers follow at their own speed.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/streams.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,23 +26,23 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">07 &middot; A log everyone can read</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 07</span><h1>A log everyone can read</h1><p class="lede">Keep events in order, and let many readers follow at their own speed.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 07</span><h1>A log everyone can read</h1><p class="lede">Keep events in order, and let any number of readers follow at their own speed.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#each-reader-keeps-its-own-place">Each reader keeps its own place</a></li><li><a href="#ids-that-only-go-up">IDs that only go up</a></li><li><a href="#step-1-read-and-choose-ids">Step 1: read and choose IDs</a></li><li><a href="#step-2-add-and-read-back">Step 2: add and read back</a></li><li><a href="#step-3-follow-a-stream">Step 3: follow a stream</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>Every sale at Nightowl interests several programs. One sends emails, one updates the “hot tonight” board, one looks for fraud. A list does not work here: when one program pops a sale, the others never see it.</p>
-<p>A <em>stream</em> is a log. Entries are added at the end and they stay. Reading takes nothing away.</p>
+<p>When Nightowl sells a ticket, several programs want to hear about it. One sends the emails, another updates the “hot tonight” board, and a third watches for fraud. A list won’t do here, because once one program has popped the sale, the others never get to see it.</p>
+<p>What you need is a <em>stream</em>. It’s a log: new entries go on the end, and they stay there after somebody has read them.</p>
 <h2 id="each-reader-keeps-its-own-place">Each reader keeps its own place</h2>
-<p>So how does a reader know what is new? Every entry has an ID, and the IDs always go up. The reader remembers the last ID it saw and asks for everything after it. The server stores nothing about its readers.</p>
-<figure class="fig" id="readers"><span class="fig-label">FIG_016</span><div class="fig-body" data-fig="readers"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>One log, two readers</b> Add some sales and let the two readers catch up at different times. Neither of them can take anything from the other.</figcaption></figure>
-<p>A new reader can join at any time and start from the beginning. A reader that crashed goes on from the last ID it wrote down.</p>
+<p>If nothing gets removed, how does a reader know what’s new? Every entry has an ID, and the IDs only ever go up. A reader remembers the last ID it saw and asks for everything after that. Your server doesn’t have to keep track of its readers at all.</p>
+<figure class="fig" id="readers"><span class="fig-label">FIG_016</span><div class="fig-body" data-fig="readers"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>One log, two readers</b> Add a few sales and let the two readers catch up at different times. Whatever one of them reads is still there for the other.</figcaption></figure>
+<p>A new reader can turn up at any time and start from the beginning. And one that crashed can pick up where it left off, as long as it wrote down its last ID.</p>
 <h2 id="ids-that-only-go-up">IDs that only go up</h2>
-<p>An ID is two numbers, <code>milliseconds-sequence</code>. The first is a clock time. The second tells apart entries from the same millisecond.</p>
-<p>The client can choose the whole ID, half of it, or leave it to the server:</p>
+<p>An ID is two numbers, <code>milliseconds-sequence</code>. The first is a clock time, and the second tells apart entries that landed in the same millisecond.</p>
+<p>The client can pick the whole ID, pick half of it, or leave it all to you:</p>
 <div class="table"><table><thead><tr><th scope="col">Client sends</th><th scope="col">You store</th></tr></thead><tbody><tr><td><code>5-3</code></td><td><code>5-3</code>, if that is above the last ID</td></tr><tr><td><code>5-*</code></td><td>The next free number in millisecond 5</td></tr><tr><td><code>*</code></td><td>The current time and the next free number</td></tr></tbody></table></div>
-<figure class="fig" id="nextid"><span class="fig-label">FIG_017</span><div class="fig-body" data-fig="nextid"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Which ID comes next?</b> Try some IDs against this stream. A few of the examples are refused, and the text says why.</figcaption></figure>
-<p>The rule “always up” buys a lot. The log is sorted without any work, so finding a position is the halving from chapter 4. And a reader that asks for “after 5-2” can be sure that nothing will ever appear before that point.</p>
+<figure class="fig" id="nextid"><span class="fig-label">FIG_017</span><div class="fig-body" data-fig="nextid"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Which ID comes next?</b> Try some IDs on this stream. A few of the examples get refused, and you’ll see why.</figcaption></figure>
+<p>You get quite a lot out of “always up”. The log is sorted without anybody sorting it, so you can find a position with the halving from chapter 4. And a reader that has seen everything up to 5-2 can be sure that nothing will ever show up before that point.</p>
 <h2 id="step-1-read-and-choose-ids"><span class="step">Step 1</span>Read and choose IDs</h2>
-<p>Keep an ID as a pair of numbers. As text, <code>10-0</code> would come before <code>9-0</code>.</p>
+<p>Store an ID as a pair of numbers. If you kept it as text, <code>10-0</code> would come before <code>9-0</code>.</p>
 <div class="excerpt"><header><span><b>streams.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="streams.py: New file"><code data-code><span class="tk-s">"""Append-only logs. Every entry has an ID, and IDs only go up."""</span>
 <span class="tk-k">from</span> bisect <span class="tk-k">import</span> bisect_left, bisect_right
 
@@ -108,7 +108,7 @@ KINDS[Stream] = <span class="tk-s">"stream"</span>
         <span class="tk-k">raise</span> ReplyError(TOO_SMALL)
     <span class="tk-k">return</span> time, last[1] + 1 <span class="tk-k">if</span> time == last[0] <span class="tk-k">else</span> 0
 </code></pre></div>
-<p><code>next_id</code> gets the last ID and the time as arguments, so you can test it without a stream and without a clock:</p>
+<p><code>next_id</code> is given the last ID and the current time as arguments. That makes it easy to test, since you don’t need a stream or a clock:</p>
 <div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> streams <span class="tk-k">import</span> next_id, read_id
 
 <span class="tk-k">assert</span> read_id(<span class="tk-s">b"9-0"</span>) &lt; read_id(<span class="tk-s">b"10-0"</span>)
@@ -117,9 +117,9 @@ KINDS[Stream] = <span class="tk-s">"stream"</span>
 <span class="tk-k">assert</span> next_id(<span class="tk-s">b"0-*"</span>, (0, 0), now=0) == (0, 1)
 <span class="tk-k">assert</span> next_id(<span class="tk-s">b"*"</span>, (900, 4), now=800) == (900, 5)
 </code></pre></div>
-<p>The fourth line is worth a look. An empty stream has the last ID <code>0-0</code>, and that makes the first automatic ID <code>0-1</code> without a special case.</p>
+<p>Look at the fourth <code>assert</code> for a second. An empty stream has the last ID <code>0-0</code>, so its first automatic ID comes out as <code>0-1</code>, and you didn’t have to write a special case for it.</p>
 <h2 id="step-2-add-and-read-back"><span class="step">Step 2</span>Add and read back</h2>
-<p>Work out the ID before you create the stream. A refused <code>XADD</code> must not leave an empty stream behind.</p>
+<p>Work out the ID before you create the stream. Otherwise a refused <code>XADD</code> leaves an empty stream lying around.</p>
 <div class="excerpt"><header><span><b>streams.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="streams.py: Add to the end"><code data-code>@command(<span class="tk-s">"XADD"</span>, 4, MANY, writes=<span class="tk-k">True</span>)
 <span class="tk-k">def</span> xadd(server, session, key, wanted, *fields):
     <span class="tk-k">if</span> len(fields) % 2:
@@ -164,9 +164,9 @@ KINDS[Stream] = <span class="tk-s">"stream"</span>
     <span class="tk-k">return</span> entries(stream, find_low(stream.ids, first),
                    find_high(stream.ids, last), count)
 </code></pre></div>
-<p>In <code>XRANGE</code>, <code>-</code> means the lowest ID and <code>+</code> the highest. A plain <code>7</code> as an end means “all of millisecond 7”, which is why <code>read_id</code> gets the highest sequence for the gap.</p>
+<p>In <code>XRANGE</code>, <code>-</code> means the lowest possible ID and <code>+</code> the highest. If the end is a plain <code>7</code>, the client wants everything from millisecond 7, and that’s why <code>read_id</code> fills the gap with the highest sequence number.</p>
 <h2 id="step-3-follow-a-stream"><span class="step">Step 3</span>Follow a stream</h2>
-<p><code>XREAD</code> asks several streams at once: first all the names, then all the IDs. With <code>BLOCK</code> it can wait, and the <code>Wait</code> from chapter 3 does that without any change to the server.</p>
+<p><code>XREAD</code> can ask about several streams at once. The names all come first, followed by all the IDs. With <code>BLOCK</code> it can also wait for news, and since you already have <code>Wait</code> from chapter 3, the server doesn’t need to change at all.</p>
 <div class="excerpt"><header><span><b>streams.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="streams.py: Add to the end"><code data-code><span class="tk-k">def</span> read_options(words):
     <span class="tk-s">"""Splits XREAD's words into count, block, names and IDs."""</span>
     words, count, block = list(words), <span class="tk-k">None</span>, <span class="tk-k">None</span>
@@ -218,8 +218,8 @@ KINDS[Stream] = <span class="tk-s">"stream"</span>
 </code></pre></div>
 <div class="excerpt"><header><span><b>main.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Add to the imports"><code data-code><span class="tk-k">import</span> streams
 </code></pre></div>
-<div class="trap"><p><strong>Trap.</strong> <code>$</code> means “after the last entry <em>at this moment</em>”. Work it out once, when the command arrives. If you work it out again on waking up, the new entry is already the last one, and the reader sees nothing.</p></div>
-<p>Compare this with <code>BLPOP</code>. There, one item woke one client. Here one entry wakes every reader, because reading takes nothing away.</p>
+<div class="trap"><p><strong>Trap.</strong> <code>$</code> means “after whatever is the last entry right now”. Work that out once, when the command arrives. If you work it out again when the client wakes up, the new entry is already the last one, and the reader gets nothing.</p></div>
+<p>With <code>BLPOP</code>, one item woke up one client. Here a single entry wakes everyone who’s waiting, because reading it doesn’t use it up.</p>
 <h2 id="see-it-work">See it work</h2>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
 6379&gt; XADD sales * show luna seats 2
@@ -233,20 +233,20 @@ KINDS[Stream] = <span class="tk-s">"stream"</span>
       3) "seats"
       4) "2"
 </code></pre></div>
-<p>Your IDs will differ, because they hold your clock’s time.</p>
+<p>Your IDs will look different, since they come from your own clock.</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 7
 </code></pre></div>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">When would you use a stream instead of a list?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">A list hands each item to one worker, and then the item is gone. A stream keeps its entries, so several readers can follow the same events, each at its own speed, and old entries can be read again. The reader remembers its own position as an ID, and the server does not have to.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">When would you use a stream instead of a list?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">With a list, each item goes to one worker and then it’s gone. A stream keeps its entries, so several readers can follow the same events at their own speed, and old entries can be read again. Each reader remembers its own position as an ID, so the server doesn’t have to.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
-<details><summary>Can the server put a late entry between two old ones?</summary>
-<p>No. A reader that has already passed that point would never see it.</p>
+<details><summary>Can the server slip a late entry in between two old ones?</summary>
+<p>No. A reader that’s already past that point would never see it.</p>
 </details>
 <details><summary>What goes wrong if a reader uses $ for every call?</summary>
-<p>Entries that arrive between two calls are missed. Use <code>$</code> for the first call only, and after that the last ID you received.</p>
+<p>It misses anything that arrives between two calls. Use <code>$</code> for the first call only, and from then on use the last ID you received.</p>
 </details>
 <details><summary>How do several workers share one stream?</summary>
-<p>Real Redis has <em>consumer groups</em> for that. The server then remembers which worker got which entry. This course leaves them out.</p>
+<p>Real Redis has <em>consumer groups</em> for that, where the server remembers which worker got which entry. We leave them out in this course.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 7</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="07_streams" hidden>Mark as done</button></div>
 </div>

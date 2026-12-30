@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Before you begin · Build Redis</title>
-<meta name="description" content="Six words, one download, and a first check that fails on purpose.">
+<meta name="description" content="Six words, one download, and a first check that’s supposed to fail.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/start.html">
 <meta property="og:title" content="Before you begin · Build Redis">
-<meta property="og:description" content="Six words, one download, and a first check that fails on purpose.">
+<meta property="og:description" content="Six words, one download, and a first check that’s supposed to fail.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/start.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,23 +26,22 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">Before you begin</div>
 <article>
-<header class="chapter-head"><h1>Before you begin</h1><p class="lede">Six words, one download, and a first check that fails on purpose.</p></header>
+<header class="chapter-head"><h1>Before you begin</h1><p class="lede">Six words, one download, and a first check that’s supposed to fail.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#six-words-that-make-the-rest-easy">Six words that make the rest easy</a></li><li><a href="#what-you-need">What you need</a></li><li><a href="#get-the-course">Get the course</a></li><li><a href="#run-the-first-check">Run the first check</a></li><li><a href="#how-a-chapter-works">How a chapter works</a></li><li><a href="#what-the-labels-on-the-code-mean">What the labels on the code mean</a></li><li><a href="#when-you-are-stuck">When you are stuck</a></li><li><a href="#another-language">Another language</a></li></ol></details>
-<p>You do not need to know Redis or anything about networks. You should have written small programs before, and know what a function, a dictionary and a class are.</p>
+<p>You don’t need to know anything about Redis or networks. It helps if you’ve written a few small Python programs, so that functions, dictionaries and classes don’t scare you.</p>
 <h2 id="six-words-that-make-the-rest-easy">Six words that make the rest easy</h2>
-<p><strong>Server.</strong> A program that waits for questions and answers them. Your laptop becomes one the moment you start such a program on it.</p>
-<p><strong>Client.</strong> The program that asks. In this course the main client is the website of Nightowl, a small ticket shop.</p>
-<p><strong>Port.</strong> A number that says which program on a computer a message is for. Redis uses 6379, and so will you.</p>
-<p><strong>Byte.</strong> A number from 0 to 255. Everything that travels through a network or lies in a file is a row of bytes. Letters are too: <code>A</code> is 65.</p>
-<p><strong>Key and value.</strong> A name, and what is stored under it. In <code>SET city Oslo</code>, the key is <code>city</code> and the value is <code>Oslo</code>.</p>
-<p><strong>Redis.</strong> A server that keeps keys and values in memory, where they can be read far faster than from a disk. It is used behind a great many websites. You will build a smaller one that speaks the same language, so programs written for Redis can talk to yours.</p>
+<p>A <em>server</em> is a program that waits for questions and answers them. It doesn’t have to be a big machine in a data centre. Your laptop becomes a server the moment you start such a program on it.</p>
+<p>A <em>client</em> is the program that asks. In this course that’s usually the website of Nightowl, a small ticket shop I made up.</p>
+<p>A computer can run lots of servers at once, so each one gets a number, its <em>port</em>, and messages say which port they’re for. Redis uses 6379, and you will too.</p>
+<p>A <em>byte</em> is a number from 0 to 255. Anything that travels through a network or sits in a file is a row of bytes, and that includes text. The letter <code>A</code>, for example, is 65.</p>
+<p>A <em>key</em> is a name, and its <em>value</em> is whatever you stored under that name. In <code>SET city Oslo</code>, the key is <code>city</code> and the value is <code>Oslo</code>.</p>
+<p>And <em>Redis</em> is a server that keeps keys and values in memory, where you can get at them much faster than on a disk. An enormous number of websites use it. You’re going to build a smaller one that speaks the same language, which means that programs written for Redis can talk to yours.</p>
 <h2 id="what-you-need">What you need</h2>
-<ul><li>Python 3.12 or newer</li><li>Git, to download the course</li><li>Any text editor</li></ul>
-<p>There is nothing else to install. Check your Python version:</p>
+<p>You need Python 3.12 or newer, Git to download the course, and any text editor you like. There’s nothing else to install. To see which version of Python you have:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python --version
 </code></pre></div>
-<p>On macOS and Linux the command may be <code>python3</code>. In that case use <code>python3</code> wherever this guide says <code>python</code>.</p>
+<p>On macOS and Linux the command may be called <code>python3</code>. If so, type <code>python3</code> wherever this guide says <code>python</code>.</p>
 <h2 id="get-the-course">Get the course</h2>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>git clone https://github.com/JeyaVardhan-L/creating-redis.git
 cd creating-redis
@@ -51,27 +50,27 @@ cd creating-redis
 <h2 id="run-the-first-check">Run the first check</h2>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 1
 </code></pre></div>
-<p>It fails, because there is no server yet:</p>
+<p>It fails, and it should, because you haven’t written a server yet:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>Nothing is listening on port 64421. The server printed:
 TODO: listen on 127.0.0.1:64421
 </code></pre></div>
-<p>That is your starting point. At the end of chapter 1 the same command says <code>All passed.</code></p>
+<p>By the end of chapter 1, the same command will say <code>All passed.</code></p>
 <h2 id="how-a-chapter-works">How a chapter works</h2>
-<p>Each chapter begins with something that goes wrong at Nightowl. Then come the idea, the figures and the steps.</p>
-<ol><li>Read until the first step, and play with the figures. They show things that are hard to say in words.</li><li>Work through the steps in order. Every code block says where it goes.</li><li>Try your server by hand under “See it work”.</li><li>Run the check. Fix the first failure, then run it again.</li><li>Answer the question under “Say it out loud” before you read the answer.</li></ol>
-<p>If you want more of a challenge, read only the text of a step, write the code yourself, and compare afterwards. The check does not care how you did it.</p>
+<p>Every chapter starts with something going wrong at Nightowl. Then you get the idea behind the fix, a few figures to play with, and the code in small steps. I’d go through it like this:</p>
+<ol><li>Read up to the first step and try the figures. Some things are hard to explain in words and obvious once you’ve clicked on them.</li><li>Do the steps in order. Each code block tells you where it goes.</li><li>Try your server by hand in “See it work”.</li><li>Run the check. If something fails, fix the first failure and run it again.</li><li>Read the question in “Say it out loud” and answer it yourself before you look at mine.</li></ol>
+<p>Want it harder? Read the text of a step, write the code yourself, and only then compare. The check doesn’t care how you did it.</p>
 <h2 id="what-the-labels-on-the-code-mean">What the labels on the code mean</h2>
 <div class="table"><table><thead><tr><th scope="col">Label</th><th scope="col">What to do</th></tr></thead><tbody><tr><td>New file</td><td>Create this file in <code>workspace/</code>. If it exists, replace all of it</td></tr><tr><td>Add to the imports</td><td>Put these lines near the other imports at the top</td></tr><tr><td>Add to the end</td><td>Put this at the end of the file</td></tr><tr><td>Add to the class</td><td>Put these methods at the end of that class</td></tr><tr><td>Add to the function</td><td>Put these lines at the end of that function, with the same indentation</td></tr><tr><td>Replace</td><td>This takes the place of the function with the same name</td></tr><tr><td>Try it</td><td>An experiment. It is not part of the server</td></tr></tbody></table></div>
 <h2 id="when-you-are-stuck">When you are stuck</h2>
-<p>Write out the finished code of a chapter and compare it with yours:</p>
+<p>You can write out the finished code of any chapter and compare it with yours:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python checkpoint.py 4
 </code></pre></div>
-<p>This creates <code>checkpoints/04</code> and never touches your own files. The page <a href="troubleshooting.html">When something breaks</a> explains the most common failures.</p>
+<p>This puts it in <code>checkpoints/04</code> and never touches your own files. The page <a href="troubleshooting.html">When something breaks</a> covers the failures you’re most likely to run into.</p>
 <h2 id="another-language">Another language</h2>
-<p>The checker talks to your server over the network, so it does not matter what it is written in. Tell it how to start your program:</p>
+<p>The checker talks to your server over the network, so it can’t tell what language you used. Just tell it how to start your program:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 1 --server "node workspace/main.js"
 </code></pre></div>
-<p>Your program has to accept <code>--port</code> and <code>--dir</code>, and later the other options, with the same names. The explanations apply to any language. Only the code is Python.</p>
+<p>Your program has to accept <code>--port</code> and <code>--dir</code>, and later on the other options too, under the same names. The explanations work for any language, but all the code here is Python.</p>
 
 </div>
 </article>

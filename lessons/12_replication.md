@@ -2,27 +2,27 @@
 
 Keep a copy on another machine that follows every change.
 
-A log protects against a crash, but the site is still down until somebody starts the machine again. And if the disk itself is broken, the log is gone too. Nightowl needs a second server that already has everything.
+The log saves your data from a crash, but Nightowl is still offline until someone gets up and restarts the machine. And if the disk itself dies, the log dies with it. So they'd like a second server that already has everything.
 
-The first server is the *master*: it takes the writes. The second is a *replica*: it copies them, and clients may read from it.
+The first server is the *master*, and it takes all the writes. The second is a *replica*. It copies whatever the master does, and clients can read from it.
 
 ## Snapshot first, then every change
 
-You already have both parts. The snapshot from chapter 11 gives the new replica everything up to this moment. After that, the replica gets every change, exactly as it goes into the log.
+You've already built both halves of this. A new replica gets a snapshot, the one from chapter 11, which brings it up to date. After that it gets every change, in exactly the form that goes into the log.
 
-[Figure: How a replica joins](https://jeyavardhan-l.github.io/creating-redis/replication.html#handshake) Step through the conversation. The replica speaks first, and the last step never ends.
+[Figure: How a replica joins](https://jeyavardhan-l.github.io/creating-redis/replication.html#handshake) Step through the conversation. The replica speaks first, and the last step goes on forever.
 
-There is one danger. A write that happens after the picture is taken, and before the replica is on the list, would be lost. With one thread it is easy to avoid: do both in the same step, and nothing can come between.
+There's one spot where you have to be careful. Suppose a write comes in after you've taken the picture but before the replica is on your list. The replica would never hear about it. Luckily, with one thread this is easy to prevent: do both in the same step, and there's no room for anything in between.
 
-The end of the snapshot and the first changes often arrive in the same read. So the replica uses one buffer for the whole conversation, just like in chapter 1.
+Also, the end of the snapshot and the first few changes often arrive in the same read. So the replica uses a single buffer for the whole conversation, the same way you did in chapter 1.
 
 ## How far behind is it?
 
-Both sides count the bytes of the changes. The master counts what it has sent, the replica counts what it has done. The number is called the *offset*. If the two are equal, the copy is up to date.
+Both sides count the bytes of the changes. The master counts what it has sent, and the replica counts what it has carried out. That count is called the *offset*, and when the two match, the copy is up to date.
 
-[Figure: Who has my write?](https://jeyavardhan-l.github.io/creating-redis/replication.html#offsets) Write something and watch the two replicas catch up. Then slow one down, and ask with WAIT how many have the last write.
+[Figure: Who has my write?](https://jeyavardhan-l.github.io/creating-redis/replication.html#offsets) Write something and watch the two replicas catch up. Then slow one of them down and use WAIT to ask how many have the last write.
 
-The master answers `OK` as soon as it has the write itself, without waiting for the replicas. That is fast, but if it dies in the next instant, the write may be lost. A client that cares can send `WAIT`, which asks "how many copies have this?" and waits a while for the answer.
+The master says `OK` as soon as it has the write itself, without waiting for its replicas. That keeps it fast, but if it dies a moment later, the write might be lost. A client that cares can send `WAIT`, which asks how many replicas have the write and gives them a little time to confirm it.
 
 ## Step 1: the master's side
 
@@ -90,11 +90,11 @@ def wait(server, session, wanted, milliseconds):
                 milliseconds / 1000, count)
 ```
 
-`WAIT` uses the same `Wait` as `BLPOP`. The key it waits for is an object that no client can name, and each `ACK` from a replica touches it.
+`WAIT` uses the same `Wait` as `BLPOP`. The key it waits for is a private object that no client could ever name, and every `ACK` from a replica touches it.
 
-The picture is sent with its length in front, like a value, but without `\r\n` at the end. That is a quirk of the format.
+The picture goes out with its length in front, like any other value, except that there's no `\r\n` at the end. That's just how Redis does it, and it's easy to trip over.
 
-In the server, `propagate` gets one more listener:
+In the server, `propagate` now has someone else to tell:
 
 ```python extend server.py Server.__init__
         self.master = None          # (host, port), if this is a replica
@@ -138,11 +138,11 @@ import replication
 
 ## Step 2: the replica's side
 
-The replica goes through three phases. In each one, the buffer means something else:
+The replica goes through three phases, and the bytes in its buffer mean something different in each:
 
-1. **Greeting.** Send a line, read the answer, send the next line.
-2. **Picture.** Wait until all the announced bytes are there, then load them.
-3. **Following.** Take a command, run it, and send no reply.
+1. While it's greeting the master, it sends a line, reads the answer and sends the next line.
+2. Then it waits until every announced byte of the picture has arrived, and loads it.
+3. From then on it follows: it takes a command, runs it and doesn't reply.
 
 Each phase is a function that returns `False` when it needs more bytes.
 
@@ -248,15 +248,15 @@ async def follow(server, new_session):
         await asyncio.sleep(1)
 ```
 
-The offset goes up by `size`, the number of bytes the parser really used. Never work it out again from the words.
+The offset goes up by `size`, which is the number of bytes the parser really used. Don't try to work it out again from the words, because the same command can be written in more than one way.
 
-> **Trap.** The answer to `GETACK` leaves out the bytes of that `GETACK` itself. Add them after you have answered.
+> **Trap.** When you answer `GETACK`, the offset you send must not include the bytes of that `GETACK` itself. Add those after you've answered.
 
-When the link breaks, the replica keeps its old data until the new picture is there. Old answers are better than none.
+If the link breaks, the replica holds on to its old data until the new picture arrives. An answer that's a few seconds old is usually better than no answer.
 
 ## Step 3: only one clock decides
 
-Two computers never agree exactly on the time. If each removed expired keys by itself, they would drift apart. So the master decides, and its `DEL` arrives like any other change. Until then the replica hides an expired key from its readers but keeps it.
+No two computers agree exactly on what time it is. If each server removed expired keys on its own, the copies would slowly drift apart. So only the master decides, and its `DEL` arrives at the replica like any other change. In the meantime, the replica hides an expired key from its readers but doesn't delete it.
 
 ```python extend store.py Store.__init__
         self.keep_expired = False   # True on a replica
@@ -302,7 +302,7 @@ Two computers never agree exactly on the time. If each removed expired keys by i
         await listener.serve_forever()
 ```
 
-`INFO replication` is how people and tools look at the state of a server:
+When people or monitoring tools want to know how a server is doing, they use `INFO replication`:
 
 ```python add replication.py
 @command("INFO", 0, MANY)
@@ -325,7 +325,7 @@ def info(server, session, *sections):
     parser.add_argument("--replicaof", metavar='"HOST PORT"')
 ```
 
-One combination is left out. A replica with its own append-only file would have to start that file again after each picture. Refuse it, so that nobody relies on it:
+I've left one combination out. If a replica also kept its own append-only file, it would have to start that file over every time it got a new picture. It's safer to refuse this than to have somebody rely on it:
 
 ```python replace server.py Server.load
     def load(self):
@@ -355,7 +355,7 @@ python workspace/main.py --port 6379
 python workspace/main.py --port 6380 --replicaof "127.0.0.1 6379"
 ```
 
-Write to the first and read from the second:
+Now write to the first and read from the second:
 
 ```
 python talk.py
@@ -377,27 +377,27 @@ python talk.py --port 6380
 python check.py 12
 ```
 
-The checker plays each side of the conversation by hand, and then runs a real pair.
+The checker plays each side of the conversation by hand, and then runs a real pair of servers.
 
 ## Say it out loud
 
 **In:** The master replied OK and then died. Can the write be lost, although there is a replica?
 
-**Out:** Yes. The master does not wait for its replicas before it replies. If it dies before the change has been sent, the replica never sees it. `WAIT` makes the gap smaller, because the client learns how many replicas have the write. It does not undo the write if the answer is zero.
+**Out:** Yes. The master doesn't wait for its replicas before it replies, so if it dies before the change has gone out, the replica never sees it. `WAIT` makes that less likely to catch you out, because the client finds out how many replicas have the write. It doesn't undo the write if the answer is zero, though.
 
 ## Test yourself
 
 <details><summary>WAIT 1 1000 returned 0. Was the write undone?</summary>
 
-No. The master has it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time.
+No. The master has it, and it'll still reach the replicas. The answer only means that none of them had confirmed it in time.
 </details>
 
 <details><summary>In real Redis, whose writes does WAIT look at?</summary>
 
-Only those of the client that sent it. Yours waits for the last write of anybody. That is a little stricter and much simpler.
+Only the ones from the client that sent it. Yours waits for the last write from anybody, which is a little stricter and a lot simpler.
 </details>
 
-<details><summary>The network breaks for a second. What does the replica do?</summary>
+<details><summary>The network drops out for a second. What does the replica do?</summary>
 
-It connects again and gets a whole new picture. Real Redis keeps the last part of the changes in memory, so a replica that returns quickly can go on from its offset. Adding that is a good exercise.
+It connects again and gets a complete new picture. Real Redis keeps the most recent changes in memory, so a replica that comes back quickly can carry on from its offset. That's a good exercise if you want one.
 </details>

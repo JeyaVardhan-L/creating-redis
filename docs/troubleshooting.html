@@ -30,33 +30,33 @@
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#nothing-is-listening-on-port">Nothing is listening on port ...</a></li><li><a href="#nameerror-attributeerror-or-importerror">NameError, AttributeError or ImportError</a></li><li><a href="#err-unknown-command">ERR unknown command</a></li><li><a href="#a-test-times-out">A test times out</a></li><li><a href="#expected-b-x-got-x">Expected b’x', got 'x'</a></li><li><a href="#the-data-is-gone-after-a-restart">The data is gone after a restart</a></li><li><a href="#a-replica-never-comes-up">A replica never comes up</a></li><li><a href="#on-windows">On Windows</a></li><li><a href="#still-stuck">Still stuck?</a></li></ol></details>
 <h2 id="nothing-is-listening-on-port">Nothing is listening on port ...</h2>
-<p>The checker started your program and could not connect within ten seconds, or the program stopped. What it printed is shown below the message.</p>
-<ul><li>If you see a traceback, your program crashed. Read its last line first.</li><li>If you see nothing, check that you listen on the port from <code>--port</code>.</li><li>Listen on <code>127.0.0.1</code>. On some systems <code>localhost</code> means something else.</li></ul>
+<p>Either your program stopped, or the checker couldn’t connect to it within ten seconds. Whatever your program printed is shown below the message.</p>
+<ul><li>If there’s a traceback, your program crashed. Start with the last line of it.</li><li>If there’s nothing, check that you’re really listening on the port from <code>--port</code>.</li><li>Listen on <code>127.0.0.1</code>. On some systems <code>localhost</code> means something slightly different.</li></ul>
 <h2 id="nameerror-attributeerror-or-importerror">NameError, AttributeError or ImportError</h2>
-<p>Most often a small block was missed. Look for these:</p>
-<ul><li>An “Add to the imports” block that you skipped.</li><li>Lines for <code>__init__</code> that landed in the wrong class. <code>Session</code>, <code>Connection</code> and <code>Server</code> each have one.</li><li>Wrong indentation. Methods of a class start with four spaces, their contents with eight.</li></ul>
-<p>Then compare with the finished chapter:</p>
+<p>You’ve probably skipped a small block somewhere. The usual suspects are:</p>
+<ul><li>An “Add to the imports” block that got overlooked.</li><li>Lines for <code>__init__</code> that ended up in the wrong class. <code>Session</code>, <code>Connection</code> and <code>Server</code> each have their own.</li><li>Indentation. The methods of a class start with four spaces, and the code inside them with eight.</li></ul>
+<p>If you can’t spot it, compare with the finished chapter:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python checkpoint.py 4
 </code></pre></div>
 <h2 id="err-unknown-command">ERR unknown command</h2>
-<p>The file with that command was not loaded. Check the imports in <code>main.py</code>. Each chapter adds one line there.</p>
+<p>The file with that command never got loaded. Have a look at the imports in <code>main.py</code>. Most chapters add one line there.</p>
 <h2 id="a-test-times-out">A test times out</h2>
-<p>Your server did not answer. The usual reasons, most common first:</p>
-<ol><li>An exception ended the connection. Look at what your server printed.</li><li>A whole command is in the buffer, but you are waiting for more bytes. Look at the loop in <code>pump</code>.</li><li>The length you announced and the bytes you sent do not match, so the client waits for the rest.</li><li>Nobody woke a waiting client. Look at <code>serve_waiting</code>.</li></ol>
-<p>To see the bytes, add <code>print(repr(data))</code> in <code>data_received</code>. It shows every <code>\r\n</code>.</p>
+<p>Your server didn’t answer. These are the usual reasons, with the most common first:</p>
+<ol><li>An exception ended the connection. Look at what your server printed.</li><li>There’s a whole command in the buffer, but you’re still waiting for more bytes. Look at the loop in <code>pump</code>.</li><li>You announced one length and sent another, so the client is waiting for the rest.</li><li>Nobody woke up a waiting client. Look at <code>serve_waiting</code>.</li></ol>
+<p>It often helps to see the actual bytes. Put <code>print(repr(data))</code> in <code>data_received</code>, and you’ll see every <code>\r\n</code>.</p>
 <h2 id="expected-b-x-got-x">Expected b’x', got 'x'</h2>
-<p>The tests keep statuses and data apart. <code>'OK'</code> came as <code>+OK</code>, and <code>b'OK'</code> came as <code>$2\r\nOK</code>. You sent the right text in the wrong form. In the same way, <code>None</code> is <code>$-1</code>, and <code>null array</code> is <code>*-1</code>.</p>
+<p>The tests keep statuses and data apart. <code>'OK'</code> arrived as <code>+OK</code>, while <code>b'OK'</code> arrived as <code>$2\r\nOK</code>, so you sent the right text in the wrong form. In the same way, <code>None</code> stands for <code>$-1</code> and <code>null array</code> for <code>*-1</code>.</p>
 <h2 id="the-data-is-gone-after-a-restart">The data is gone after a restart</h2>
-<ul><li>Did you start the server with the same <code>--dir</code> both times?</li><li>Did you use <code>--appendonly yes</code> both times?</li><li>Is the log opened with mode <code>"ab"</code>? Mode <code>"wb"</code> empties it.</li></ul>
+<ul><li>Did you start the server with the same <code>--dir</code> both times?</li><li>Did you use <code>--appendonly yes</code> both times?</li><li>Is the log opened with mode <code>"ab"</code>? With <code>"wb"</code>, the file is emptied every time you open it.</li></ul>
 <h2 id="a-replica-never-comes-up">A replica never comes up</h2>
-<ul><li>Compare every message with the figure in chapter 12.</li><li>After the snapshot there is no <code>\r\n</code>. If you read two bytes too many, the first command is broken.</li><li>Bytes that arrive together with the snapshot belong to the next phase. Leave them in the buffer.</li></ul>
+<ul><li>Go through the figure in chapter 12 and compare every message with what you send.</li><li>There’s no <code>\r\n</code> after the snapshot. If you read two bytes too many, the first command is broken.</li><li>Bytes that arrive together with the snapshot belong to the next phase, so leave them in the buffer.</li></ul>
 <h2 id="on-windows">On Windows</h2>
-<ul><li>If <code>python</code> opens the Microsoft Store, install Python from python.org, or use <code>py</code> instead.</li><li>If PowerShell shows an error about running scripts, use the Command Prompt.</li><li><code>redis-cli</code> has no official Windows version. <code>talk.py</code> does the same job here.</li></ul>
+<ul><li>If typing <code>python</code> opens the Microsoft Store, install Python from python.org, or use <code>py</code> instead.</li><li>If PowerShell complains about running scripts, use the Command Prompt.</li><li>There’s no official <code>redis-cli</code> for Windows. <code>talk.py</code> does the same job here.</li></ul>
 <h2 id="still-stuck">Still stuck?</h2>
 <p>Run the same test against the finished server:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 3 --only --reference
 </code></pre></div>
-<p>If that passes, read the test itself in <code>tests/</code>. Each one is a few lines long, and its name says what it is about. If you think the guide is wrong, please <a href="https://github.com/JeyaVardhan-L/creating-redis/issues">open an issue</a>.</p>
+<p>If that one passes, open the test itself in <code>tests/</code>. They’re only a few lines each, and the name tells you what it’s about. And if you think the guide has it wrong, please <a href="https://github.com/JeyaVardhan-L/creating-redis/issues">open an issue</a>.</p>
 
 </div>
 </article>

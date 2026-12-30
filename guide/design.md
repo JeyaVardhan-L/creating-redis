@@ -1,12 +1,12 @@
 # Inside the finished server
 
-What happens to one command on its way through, and where your server and real Redis differ.
+Follow one command all the way through, and see where your server and real Redis differ.
 
-Read this after chapter 12. It puts all the parts next to each other.
+This page makes most sense after chapter 12, when you've built all the parts and want to see how they fit together.
 
 ## The life of one command
 
-A client sends `SET stock 12 EX 60`. All of this happens before any other client gets a turn.
+A client sends `SET stock 12 EX 60`. Everything below happens before any other client gets a turn.
 
 [Figure: One command, all the way through](https://jeyavardhan-l.github.io/creating-redis/design.html#machine) Step through it, or press Play. Each step names the function that does the work.
 
@@ -14,15 +14,15 @@ A client sends `SET stock 12 EX 60`. All of this happens before any other client
 
 ### Every change goes through one place
 
-Four parts want to know when a key changes: clients that wait, clients that watch, the log and the replicas. If each command had to tell all four, one of them would be forgotten sooner or later. So the commands know nothing about any of them. They change the store, and the store rings a bell.
+Waiting clients, watching clients, the log and the replicas all want to know when a key changes. If every command had to tell all four of them, you'd forget one sooner or later. So the commands don't know that any of them exist. They change the store, and the store rings a bell.
 
-### Waiting is an object, not a sleeping thread
+### Waiting is an object
 
-`BLPOP`, `XREAD` and `WAIT` return a `Wait`: some keys, a way to try again, a time limit, and an answer for when time runs out. One piece of code handles all three.
+`BLPOP`, `XREAD` and `WAIT` all return a `Wait`. It holds some keys, a way to try again, a time limit, and an answer for when the time is up. The same bit of code then handles all three, and no thread has to sleep.
 
-### The log says what happened
+### The log records what happened
 
-`XADD s *` logs the ID that was chosen. `BLPOP` logs a plain `LPOP`. The log and the replicas read the same text, so solving this once solves it for both.
+`XADD s *` logs the ID that was picked, and `BLPOP` logs a plain `LPOP`. The log and the replicas get exactly the same text, so once it was right for one of them, it was right for the other.
 
 ## The files
 
@@ -42,14 +42,14 @@ Every other file holds the commands for one kind of value.
 
 ## What it does not do well
 
-Knowing the weak points is as useful as knowing what works. Each of these is a good next project.
+It helps to know the weak spots. Any of these would make a good next project.
 
-- A listener that stops reading makes the server hold its messages without a limit.
-- `SAVE`, `KEYS` and `FLUSHALL` stop everybody while they run.
-- `GEOSEARCH` measures every place.
-- The log only grows. The server in `reference/` can shorten it with `BGREWRITEAOF`.
-- A replica that loses its connection for a second gets a whole new copy.
-- If the disk is full, a change stays in memory although it could not be logged.
+- If a listener stops reading, the server keeps piling up its messages without any limit.
+- `SAVE`, `KEYS` and `FLUSHALL` hold everybody up while they run.
+- `GEOSEARCH` measures the distance to every single place.
+- The log only ever grows. The server in `reference/` can shorten its log with `BGREWRITEAOF`.
+- If a replica loses its connection for one second, it gets a whole new copy.
+- If the disk is full, a change stays in memory even though it couldn't be logged.
 
 ## Compared with real Redis
 
@@ -62,4 +62,4 @@ Knowing the weak points is as useful as knowing what works. Each of these is a g
 | Returning replica | Full copy | Goes on from its offset if it can |
 | Rules for users | Passwords | Commands, keys and channels too |
 
-For the commands in this course, clients should see the same behaviour. That has been checked against Redis's public documentation, and not against a running Redis server. The speed is a different matter: Redis is far faster.
+For the commands in this course, clients should see the same behaviour as with Redis. I checked that against Redis's public documentation, but I haven't run the two side by side. Speed is another matter: Redis is far faster.

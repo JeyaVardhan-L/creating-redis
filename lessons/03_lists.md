@@ -1,32 +1,32 @@
 # 3. Wait for work
 
-Add a queue, and let a client sleep until there is something in it.
+Add a queue, and let a client sleep until there's something in it.
 
-After each sale Nightowl sends a ticket by email. That takes a second or two, too long for a web page. So the web server only writes down the job, and a separate program, the *worker*, picks jobs up and sends the emails.
+After each sale, Nightowl emails the ticket. Sending an email takes a second or two, which is far too long to keep someone staring at a web page. So the web server just writes down "send this ticket" and gets on with things. A separate program, the *worker*, picks up those notes and does the sending.
 
-A Redis list is made for this. The web server pushes at one end, and the worker pops from the other.
+A Redis list is a good place for the notes. The web server pushes onto one end and the worker pops from the other.
 
 ## Positions, from both sides
 
-An ordinary array is slow at the front: when the first item leaves, all the others move up one place. Python's `deque` is built to be fast at both ends, so use that.
+Ordinary arrays are slow at the front, because when the first item leaves, everything behind it has to move up one place. Python has a type called `deque` that's quick at both ends, so we'll use that.
 
-Clients read a list by position. Counting starts at 0, and negative numbers count from the end. Both ends of a range are included.
+Clients read a list by position. Counting starts at 0, negative numbers count back from the end, and both ends of a range are included.
 
-[Figure: Positions in a list](https://jeyavardhan-l.github.io/creating-redis/lists.html#positions) Push and pop at both ends, then move start and stop. The blue items are what LRANGE returns.
+[Figure: Positions in a list](https://jeyavardhan-l.github.io/creating-redis/lists.html#positions) Push and pop at both ends, then move start and stop. The blue items are what LRANGE gives back.
 
 ## Waiting without stopping
 
-Now the worker. With `LPOP` it would have to ask "anything yet?" again and again. `BLPOP` lets it ask once and get its answer when an item arrives.
+Back to the worker. If all it had was `LPOP`, it would have to keep asking "anything yet? anything yet?" all day. With `BLPOP` it asks once, and the answer comes when there's something to give it.
 
-The client waits, and the server must not. There is only one thread, so a command that sleeps would freeze everybody. The trick is that a waiting client is only a note: "worker A wants something from `mail`". The command ends without a reply, the server carries on, and the next push looks at the notes.
+The awkward part is that the client is allowed to wait and your server isn't. You have one thread, so a command that sleeps would freeze everybody. The way out is to treat a waiting client as nothing more than a note that says "worker A wants something from `mail`". The command finishes without replying, the server carries on, and the next push reads the notes.
 
-[Figure: Clients that wait](https://jeyavardhan-l.github.io/creating-redis/lists.html#blocked) Let two workers wait, then push a job. Who gets it? Try pushing three at once, or let a worker leave while it waits.
+[Figure: Clients that wait](https://jeyavardhan-l.github.io/creating-redis/lists.html#blocked) Let both workers wait, then push a job and see who gets it. Try pushing three at once, or have a worker leave while it's waiting.
 
-The one that has waited longest goes first. And when a client disconnects, its note has to go, or the next job would be handed to nobody and lost.
+Whoever has waited longest goes first. And when a client disconnects, its note has to be thrown away, or the next job gets handed to someone who isn't there anymore.
 
 ## Step 1: ranges, written once
 
-Sorted sets and bit counts use the same positions, so give this its own function. Python's slices leave the end out and Redis includes it, which is where the `+ 1` comes from.
+Sorted sets and bit counts are going to need the same positions later, so give this its own function. The `+ 1` is there because Redis includes the end of a range and Python's slices don't.
 
 ```python add values.py
 def positions(start, stop, size):
@@ -63,7 +63,7 @@ for start, stop, expected in [(0, -1, "abcde"), (-2, -1, "de"),
 
 ## Step 2: values that change in place
 
-A string is replaced as a whole. A list stays where it is and changes inside, so the store needs two more methods. A list that becomes empty stops existing.
+When you change a string, you replace the whole thing. A list stays put and changes on the inside, so the store needs two more methods. There's also a small rule to follow: once a list is empty, its key stops existing.
 
 ```python inside store.py Store
     def get_or_create(self, key, kind):
@@ -155,7 +155,7 @@ def rpop(server, session, key, count=None):
 
 ## Step 4: a reply that says "not yet"
 
-A command that cannot answer returns a `Wait` instead of a value. It says which keys matter, how to try again, how long to wait and what to answer when time runs out.
+When a command can't answer yet, it returns a `Wait` in place of a value. The `Wait` says which keys to keep an eye on, how to try again, how long to wait, and what to answer if the time runs out.
 
 ```python new waiting.py
 """What a command returns when it has nothing to give yet."""
@@ -169,7 +169,7 @@ class Wait:
         self.give_up = give_up      # makes the answer when time runs out
 ```
 
-With that, `BLPOP` is short. It tries once. If that fails, it hands the same `attempt` to the server for later.
+With that in place, `BLPOP` is short. It tries once, and if there's nothing there, it hands the same `attempt` to the server to try again later.
 
 ```python imports lists.py
 from waiting import Wait
@@ -208,7 +208,7 @@ def brpop(server, session, *words):
 
 ## Step 5: keep the notes
 
-The connection learns to wait. While it does, `pump` stops, so commands behind the blocked one stay in the buffer and replies keep their order.
+Now the connection has to learn how to wait. While it's waiting, `pump` stops, which means that any commands behind the blocked one stay in the buffer and the replies still come out in the right order.
 
 ```python imports server.py
 from waiting import Wait
@@ -265,11 +265,11 @@ from waiting import Wait
             self.stop_waiting()
 ```
 
-There are three ways out of a wait: an item came, time ran out, or the client left. All three go through `stop_waiting`, so none of them can leave a note behind.
+A wait can end because an item arrived, because the time ran out, or because the client left. All of these go through `stop_waiting`, so you can't end up with a note that nobody cleaned up.
 
 ## Step 6: serve them after a push
 
-The doorbell from chapter 2 gets its first listener. When a key changes and somebody waits for it, remember the key. After the command is done, go through the notes.
+Remember the doorbell from chapter 2? This is its first listener. When a key changes and somebody's waiting for it, write the key down. Once the command is finished, go through the notes.
 
 ```python extend server.py Server.__init__
         self.waiting = {}           # key -> connections, oldest first
@@ -313,14 +313,14 @@ import lists
 
 ## See it work
 
-You need three terminals: your server, and two of these. In the first, let the worker wait:
+You'll want three terminals for this: your server and two clients. In the first client, let the worker wait:
 
 ```
 python talk.py
 6379> BLPOP mail 0
 ```
 
-Nothing comes back, and that is right. In the second:
+Nothing comes back, which is exactly what should happen. Now in the second one:
 
 ```
 python talk.py
@@ -328,33 +328,33 @@ python talk.py
 (number) 1
 ```
 
-The first terminal wakes up at that moment with `mail` and the job.
+The moment you press Enter, the first terminal wakes up with `mail` and the job.
 
 ```
 python check.py 3
 ```
 
-> **Trap.** The push replies 1, although the list is empty a moment later. The length is measured after the push and before anything is handed out.
+> **Trap.** The push answers 1, even though the list is empty again a moment later. That's correct. The length is taken right after the push, before anything is handed out.
 
 ## Say it out loud
 
 **In:** How can one thread keep a thousand clients waiting?
 
-**Out:** A waiting client uses no thread and no processor time. It is an entry in a table: this connection wants something from this key. The command returns without replying, and the event loop goes on. When a push changes the key, the server looks in the table, takes the client that has waited longest and sends the reply it was owed.
+**Out:** A waiting client doesn't use a thread or any processor time. It's an entry in a table that says which connection wants something from which key. The blocking command returns without replying, and the event loop carries on. When a push changes that key, the server looks in the table, picks the client that has waited longest and sends it the reply it was owed.
 
 ## Test yourself
 
-<details><summary>A client sends BLPOP and then GET without waiting. When is GET answered?</summary>
+<details><summary>A client sends BLPOP and then GET without waiting. When does GET get its answer?</summary>
 
-After `BLPOP` is. Replies carry no labels, so a client can only match them to its commands by order.
+After `BLPOP` does. Replies don't carry any labels, so the only way a client can match them to its commands is by order.
 </details>
 
-<details><summary>Three workers wait, and one item arrives. What do the other two see?</summary>
+<details><summary>Three workers are waiting and one item arrives. What do the other two see?</summary>
 
-Nothing. They stay in the table and keep waiting.
+Nothing at all. They stay in the table and keep waiting.
 </details>
 
-<details><summary>The worker crashes after popping a job. What happens to the job?</summary>
+<details><summary>The worker crashes right after popping a job. What happens to the job?</summary>
 
-It is gone. Redis has `BLMOVE`, which pops an item and puts it in a second list in the same step, so a crashed worker's jobs can be found again. Adding it is a good exercise.
+It's gone. Redis has a command for this, `BLMOVE`, which pops an item and puts it into a second list in the same step. If the worker crashes, you can find its jobs in that second list. It makes a good exercise once you've finished this chapter.
 </details>

@@ -259,7 +259,7 @@
       try { figures[body.dataset.fig](body); }
       catch (error) {
         console.error(error);
-        body.replaceChildren(el("p", {}, "This figure failed to load. The text around it says the same thing."));
+        body.replaceChildren(el("p", {}, "This figure didn't load, sorry. The text around it covers the same thing."));
       }
     });
   }

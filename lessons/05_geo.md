@@ -1,22 +1,22 @@
 # 5. Concerts near me
 
-Turn a place on the map into one number, so the sorted set can hold it.
+Turn a place on the map into a single number, so your sorted set can store it.
 
-"What is on within 20 kilometres of here?" is the button Nightowl's visitors press most. A venue has two numbers, longitude and latitude. A sorted set can only order by one.
+The button Nightowl's visitors press most is "what's on within 20 kilometres of here?". A venue has two numbers, a longitude and a latitude, and a sorted set can only order things by one.
 
-What if you could fold the two into a single number, in such a way that places close together usually get numbers close together? Then you would need no new kind of storage at all. That is what Redis does, and the number is called a *geohash*.
+So can you squeeze two numbers into one, and do it in a way that places close together usually end up with numbers close together? You can, and then you don't need a new kind of storage at all. Redis does it like this too, and calls the number a *geohash*.
 
 ## Cut the map in half, again and again
 
-Cut the world down the middle. Is the place in the left half or the right half? Write 0 for left and 1 for right. Now cut that half across: 0 for the bottom, 1 for the top. Go on, left or right, bottom or top, and each cut adds one binary digit, a *bit*.
+Start with the whole world and cut it down the middle. If your place is in the left half, write down 0, and if it's in the right half, write 1. Take that half and cut it across, with 0 for the bottom and 1 for the top. Then left and right again, and so on. Every cut gives you one more binary digit, a *bit*.
 
-[Figure: Folding a map into a number](https://jeyavardhan-l.github.io/creating-redis/geo.html#geocells) Click anywhere on the map, then add cuts one by one. The square shrinks around your point and the number grows.
+[Figure: Folding a map into a number](https://jeyavardhan-l.github.io/creating-redis/geo.html#geocells) Click anywhere on the map, then add cuts one at a time. The box closes in on your point while the number gets longer.
 
-After 26 cuts each way you have 52 bits and a cell less than a metre wide. Why 52? A score is a 64-bit decimal number, and that kind of number holds whole numbers exactly up to 53 bits.
+After 26 cuts in each direction you have 52 bits, and your box is less than a metre wide. Redis stops at 52 because scores are 64-bit decimal numbers, and those can only hold whole numbers exactly up to 53 bits.
 
 ## Step 1: from degrees to a cell
 
-Longitude runs from -180 to 180. Latitude runs from -85.05 to 85.05, because that is where the square map ends. Scale each to a whole number with 26 bits.
+Longitude goes from -180 to 180. Latitude goes from -85.05 to 85.05, which looks odd until you know that the square map used on the web ends there. Scale each of them to a whole number with 26 bits.
 
 ```python new geo.py
 """Places, kept in a sorted set. The score is a 52-bit geohash."""
@@ -43,7 +43,7 @@ def from_cell(cell, limit):
 
 ## Step 2: weave the two together
 
-The bits have to take turns: one from the longitude, one from the latitude, and so on. Longitude's bits go to the odd places and latitude's to the even ones, counting from the right.
+The bits have to take turns, one from the longitude and one from the latitude. Counting from the right and starting at 0, latitude gets the even places and longitude gets the odd ones.
 
 ```python add geo.py
 def weave(even, odd):
@@ -70,9 +70,9 @@ def place(score):
             from_cell(unweave(number), LAT))
 ```
 
-Going back gives the middle of the cell. It is off by less than a metre from what you stored, and that is expected.
+When you go back from a number to a place, you get the middle of the cell, which is up to a metre away from what you stored. Redis does the same, so don't go hunting for a bug.
 
-The Redis manual uses the city of Palermo as an example, and its documented score is a good test:
+The Redis manual uses the city of Palermo as its example and gives its score, so let's check ours against it:
 
 ```python try
 from geo import geohash, place, weave
@@ -85,11 +85,11 @@ assert abs(lon - 13.361389) < 0.00001
 assert abs(lat - 38.115556) < 0.00001
 ```
 
-If the third line fails, longitude and latitude are probably swapped. In Redis longitude always comes first.
+If the third `assert` fails, you've most likely swapped longitude and latitude. Redis always puts longitude first, which is the opposite of what most map apps show you.
 
 ## Step 3: distance on a ball
 
-The Earth is round, so the distance between two places is an arc. The *haversine* formula gives it. You do not need to remember it. What matters is to use the same size of Earth as Redis, or your last digits will differ.
+The Earth is round, so the distance between two places is an arc, and there's a formula for it called *haversine*. You don't need to memorise it. Just make sure you use the same size of Earth as Redis, or your last few digits won't match.
 
 ```python add geo.py
 EARTH_RADIUS = 6372797.560856       # metres, the value Redis uses
@@ -114,7 +114,7 @@ assert f"{distance(palermo, catania):.4f}" == "166274.1516"
 
 ## Step 4: store and look up
 
-`GEOADD` turns each place into a score and hands it to `add_all` from chapter 4. Check every place first, so that one bad pair changes nothing.
+`GEOADD` turns every place into a score and passes them to `add_all` from chapter 4. As before, check all the places first, so one bad pair doesn't leave you with half the job done.
 
 ```python add geo.py
 def read_place(lon, lat):
@@ -162,7 +162,7 @@ def geodist(server, session, key, a, b, unit=b"m"):
 
 ## Step 5: search
 
-`GEOSEARCH` takes a centre, a radius and some options in any order. Read the words one by one, then measure.
+`GEOSEARCH` takes a centre, a radius and a few options, in whatever order the client feels like. Read the words one at a time, then measure.
 
 ```python add geo.py
 def read_search(words, known):
@@ -231,33 +231,33 @@ python check.py 5
 
 ## Searching faster
 
-This search measures every venue. Redis does less work, and the geohash makes that possible. All places in one square share their first bits, so in the sorted set they stand next to each other. One square is one unbroken range.
+Your search measures the distance to every venue there is. Redis gets away with much less, thanks to the geohash. All the places in one square share the same first bits, so in the sorted set they stand right next to each other, and you can fetch a whole square as a single range.
 
-So pick squares about as wide as the circle, and look only there. But which ones?
+The idea, then, is to use squares about as wide as your search circle and only look inside those. That leaves the question of which squares.
 
-[Figure: Why the neighbours matter](https://jeyavardhan-l.github.io/creating-redis/geo.html#neighbours) Drag the search circle to a border between squares. Then compare searching one square with searching all nine.
+[Figure: Why the neighbours matter](https://jeyavardhan-l.github.io/creating-redis/geo.html#neighbours) Drag the circle onto a border between two squares. Then compare searching one square with searching all nine.
 
-Two venues on either side of a border can be metres apart and still have very different numbers. That is why Redis reads the square of the centre and its eight neighbours, and then measures the real distance to what it found.
+Two venues on opposite sides of a border can be metres apart and still have completely different numbers. So Redis reads the square you're standing in plus the eight around it, and then measures the real distance to everything it found.
 
 ## Say it out loud
 
 **In:** How can Redis find nearby places without a special index?
 
-**Out:** It turns each position into one number by cutting the map in half again and again and weaving the results together. Places in the same square share the start of that number, so a square is one range in a sorted set. A search reads the squares around the centre and then checks the real distances.
+**Out:** It turns each position into one number by cutting the map in half over and over and weaving the results together. Places in the same square have numbers that start the same way, so a square is one range in a sorted set. A search reads the squares around the centre and then checks the real distances.
 
 ## Test yourself
 
 <details><summary>Does ZREM work on a key made with GEOADD?</summary>
 
-Yes. It is an ordinary sorted set, so every sorted set command works on it. That is also why Redis has no command for removing a place.
+Yes. It's an ordinary sorted set, so every sorted set command works on it. That's also why Redis never got a separate command for removing a place.
 </details>
 
-<details><summary>Do two places with close numbers have to be close on the map?</summary>
+<details><summary>If two places have close numbers, are they always close on the map?</summary>
 
-Usually they are, but not always. The number jumps at the border between two large squares. That is why the real distance has to be measured at the end.
+Usually, but you can't rely on it. The number jumps at the border between two large squares, and that's why you have to measure the real distance at the end.
 </details>
 
 <details><summary>How wide is one cell at the equator?</summary>
 
-The equator is about 40,075 km long. Cut into 2^26 pieces, that is about 0.6 metres.
+The equator is about 40,075 km long. Cut that into 2^26 pieces and you get roughly 0.6 metres.
 </details>

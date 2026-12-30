@@ -1,36 +1,32 @@
 # Before you begin
 
-Six words, one download, and a first check that fails on purpose.
+Six words, one download, and a first check that's supposed to fail.
 
-You do not need to know Redis or anything about networks. You should have written small programs before, and know what a function, a dictionary and a class are.
+You don't need to know anything about Redis or networks. It helps if you've written a few small Python programs, so that functions, dictionaries and classes don't scare you.
 
 ## Six words that make the rest easy
 
-**Server.** A program that waits for questions and answers them. Your laptop becomes one the moment you start such a program on it.
+A *server* is a program that waits for questions and answers them. It doesn't have to be a big machine in a data centre. Your laptop becomes a server the moment you start such a program on it.
 
-**Client.** The program that asks. In this course the main client is the website of Nightowl, a small ticket shop.
+A *client* is the program that asks. In this course that's usually the website of Nightowl, a small ticket shop I made up.
 
-**Port.** A number that says which program on a computer a message is for. Redis uses 6379, and so will you.
+A computer can run lots of servers at once, so each one gets a number, its *port*, and messages say which port they're for. Redis uses 6379, and you will too.
 
-**Byte.** A number from 0 to 255. Everything that travels through a network or lies in a file is a row of bytes. Letters are too: `A` is 65.
+A *byte* is a number from 0 to 255. Anything that travels through a network or sits in a file is a row of bytes, and that includes text. The letter `A`, for example, is 65.
 
-**Key and value.** A name, and what is stored under it. In `SET city Oslo`, the key is `city` and the value is `Oslo`.
+A *key* is a name, and its *value* is whatever you stored under that name. In `SET city Oslo`, the key is `city` and the value is `Oslo`.
 
-**Redis.** A server that keeps keys and values in memory, where they can be read far faster than from a disk. It is used behind a great many websites. You will build a smaller one that speaks the same language, so programs written for Redis can talk to yours.
+And *Redis* is a server that keeps keys and values in memory, where you can get at them much faster than on a disk. An enormous number of websites use it. You're going to build a smaller one that speaks the same language, which means that programs written for Redis can talk to yours.
 
 ## What you need
 
-- Python 3.12 or newer
-- Git, to download the course
-- Any text editor
-
-There is nothing else to install. Check your Python version:
+You need Python 3.12 or newer, Git to download the course, and any text editor you like. There's nothing else to install. To see which version of Python you have:
 
 ```
 python --version
 ```
 
-On macOS and Linux the command may be `python3`. In that case use `python3` wherever this guide says `python`.
+On macOS and Linux the command may be called `python3`. If so, type `python3` wherever this guide says `python`.
 
 ## Get the course
 
@@ -53,26 +49,26 @@ cd creating-redis
 python check.py 1
 ```
 
-It fails, because there is no server yet:
+It fails, and it should, because you haven't written a server yet:
 
 ```
 Nothing is listening on port 64421. The server printed:
 TODO: listen on 127.0.0.1:64421
 ```
 
-That is your starting point. At the end of chapter 1 the same command says `All passed.`
+By the end of chapter 1, the same command will say `All passed.`
 
 ## How a chapter works
 
-Each chapter begins with something that goes wrong at Nightowl. Then come the idea, the figures and the steps.
+Every chapter starts with something going wrong at Nightowl. Then you get the idea behind the fix, a few figures to play with, and the code in small steps. I'd go through it like this:
 
-1. Read until the first step, and play with the figures. They show things that are hard to say in words.
-2. Work through the steps in order. Every code block says where it goes.
-3. Try your server by hand under "See it work".
-4. Run the check. Fix the first failure, then run it again.
-5. Answer the question under "Say it out loud" before you read the answer.
+1. Read up to the first step and try the figures. Some things are hard to explain in words and obvious once you've clicked on them.
+2. Do the steps in order. Each code block tells you where it goes.
+3. Try your server by hand in "See it work".
+4. Run the check. If something fails, fix the first failure and run it again.
+5. Read the question in "Say it out loud" and answer it yourself before you look at mine.
 
-If you want more of a challenge, read only the text of a step, write the code yourself, and compare afterwards. The check does not care how you did it.
+Want it harder? Read the text of a step, write the code yourself, and only then compare. The check doesn't care how you did it.
 
 ## What the labels on the code mean
 
@@ -88,20 +84,20 @@ If you want more of a challenge, read only the text of a step, write the code yo
 
 ## When you are stuck
 
-Write out the finished code of a chapter and compare it with yours:
+You can write out the finished code of any chapter and compare it with yours:
 
 ```
 python checkpoint.py 4
 ```
 
-This creates `checkpoints/04` and never touches your own files. The page [When something breaks](troubleshooting.md) explains the most common failures.
+This puts it in `checkpoints/04` and never touches your own files. The page [When something breaks](troubleshooting.md) covers the failures you're most likely to run into.
 
 ## Another language
 
-The checker talks to your server over the network, so it does not matter what it is written in. Tell it how to start your program:
+The checker talks to your server over the network, so it can't tell what language you used. Just tell it how to start your program:
 
 ```
 python check.py 1 --server "node workspace/main.js"
 ```
 
-Your program has to accept `--port` and `--dir`, and later the other options, with the same names. The explanations apply to any language. Only the code is Python.
+Your program has to accept `--port` and `--dir`, and later on the other options too, under the same names. The explanations work for any language, but all the code here is Python.

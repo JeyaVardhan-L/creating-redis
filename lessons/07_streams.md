@@ -1,24 +1,24 @@
 # 7. A log everyone can read
 
-Keep events in order, and let many readers follow at their own speed.
+Keep events in order, and let any number of readers follow at their own speed.
 
-Every sale at Nightowl interests several programs. One sends emails, one updates the "hot tonight" board, one looks for fraud. A list does not work here: when one program pops a sale, the others never see it.
+When Nightowl sells a ticket, several programs want to hear about it. One sends the emails, another updates the "hot tonight" board, and a third watches for fraud. A list won't do here, because once one program has popped the sale, the others never get to see it.
 
-A *stream* is a log. Entries are added at the end and they stay. Reading takes nothing away.
+What you need is a *stream*. It's a log: new entries go on the end, and they stay there after somebody has read them.
 
 ## Each reader keeps its own place
 
-So how does a reader know what is new? Every entry has an ID, and the IDs always go up. The reader remembers the last ID it saw and asks for everything after it. The server stores nothing about its readers.
+If nothing gets removed, how does a reader know what's new? Every entry has an ID, and the IDs only ever go up. A reader remembers the last ID it saw and asks for everything after that. Your server doesn't have to keep track of its readers at all.
 
-[Figure: One log, two readers](https://jeyavardhan-l.github.io/creating-redis/streams.html#readers) Add some sales and let the two readers catch up at different times. Neither of them can take anything from the other.
+[Figure: One log, two readers](https://jeyavardhan-l.github.io/creating-redis/streams.html#readers) Add a few sales and let the two readers catch up at different times. Whatever one of them reads is still there for the other.
 
-A new reader can join at any time and start from the beginning. A reader that crashed goes on from the last ID it wrote down.
+A new reader can turn up at any time and start from the beginning. And one that crashed can pick up where it left off, as long as it wrote down its last ID.
 
 ## IDs that only go up
 
-An ID is two numbers, `milliseconds-sequence`. The first is a clock time. The second tells apart entries from the same millisecond.
+An ID is two numbers, `milliseconds-sequence`. The first is a clock time, and the second tells apart entries that landed in the same millisecond.
 
-The client can choose the whole ID, half of it, or leave it to the server:
+The client can pick the whole ID, pick half of it, or leave it all to you:
 
 | Client sends | You store |
 |---|---|
@@ -26,13 +26,13 @@ The client can choose the whole ID, half of it, or leave it to the server:
 | `5-*` | The next free number in millisecond 5 |
 | `*` | The current time and the next free number |
 
-[Figure: Which ID comes next?](https://jeyavardhan-l.github.io/creating-redis/streams.html#nextid) Try some IDs against this stream. A few of the examples are refused, and the text says why.
+[Figure: Which ID comes next?](https://jeyavardhan-l.github.io/creating-redis/streams.html#nextid) Try some IDs on this stream. A few of the examples get refused, and you'll see why.
 
-The rule "always up" buys a lot. The log is sorted without any work, so finding a position is the halving from chapter 4. And a reader that asks for "after 5-2" can be sure that nothing will ever appear before that point.
+You get quite a lot out of "always up". The log is sorted without anybody sorting it, so you can find a position with the halving from chapter 4. And a reader that has seen everything up to 5-2 can be sure that nothing will ever show up before that point.
 
 ## Step 1: read and choose IDs
 
-Keep an ID as a pair of numbers. As text, `10-0` would come before `9-0`.
+Store an ID as a pair of numbers. If you kept it as text, `10-0` would come before `9-0`.
 
 ```python new streams.py
 """Append-only logs. Every entry has an ID, and IDs only go up."""
@@ -101,7 +101,7 @@ def next_id(text, last, now):
     return time, last[1] + 1 if time == last[0] else 0
 ```
 
-`next_id` gets the last ID and the time as arguments, so you can test it without a stream and without a clock:
+`next_id` is given the last ID and the current time as arguments. That makes it easy to test, since you don't need a stream or a clock:
 
 ```python try
 from streams import next_id, read_id
@@ -113,11 +113,11 @@ assert next_id(b"0-*", (0, 0), now=0) == (0, 1)
 assert next_id(b"*", (900, 4), now=800) == (900, 5)
 ```
 
-The fourth line is worth a look. An empty stream has the last ID `0-0`, and that makes the first automatic ID `0-1` without a special case.
+Look at the fourth `assert` for a second. An empty stream has the last ID `0-0`, so its first automatic ID comes out as `0-1`, and you didn't have to write a special case for it.
 
 ## Step 2: add and read back
 
-Work out the ID before you create the stream. A refused `XADD` must not leave an empty stream behind.
+Work out the ID before you create the stream. Otherwise a refused `XADD` leaves an empty stream lying around.
 
 ```python add streams.py
 @command("XADD", 4, MANY, writes=True)
@@ -165,11 +165,11 @@ def xrange(server, session, key, start, end, *options):
                    find_high(stream.ids, last), count)
 ```
 
-In `XRANGE`, `-` means the lowest ID and `+` the highest. A plain `7` as an end means "all of millisecond 7", which is why `read_id` gets the highest sequence for the gap.
+In `XRANGE`, `-` means the lowest possible ID and `+` the highest. If the end is a plain `7`, the client wants everything from millisecond 7, and that's why `read_id` fills the gap with the highest sequence number.
 
 ## Step 3: follow a stream
 
-`XREAD` asks several streams at once: first all the names, then all the IDs. With `BLOCK` it can wait, and the `Wait` from chapter 3 does that without any change to the server.
+`XREAD` can ask about several streams at once. The names all come first, followed by all the IDs. With `BLOCK` it can also wait for news, and since you already have `Wait` from chapter 3, the server doesn't need to change at all.
 
 ```python add streams.py
 def read_options(words):
@@ -226,9 +226,9 @@ def xread(server, session, *words):
 import streams
 ```
 
-> **Trap.** `$` means "after the last entry *at this moment*". Work it out once, when the command arrives. If you work it out again on waking up, the new entry is already the last one, and the reader sees nothing.
+> **Trap.** `$` means "after whatever is the last entry right now". Work that out once, when the command arrives. If you work it out again when the client wakes up, the new entry is already the last one, and the reader gets nothing.
 
-Compare this with `BLPOP`. There, one item woke one client. Here one entry wakes every reader, because reading takes nothing away.
+With `BLPOP`, one item woke up one client. Here a single entry wakes everyone who's waiting, because reading it doesn't use it up.
 
 ## See it work
 
@@ -246,7 +246,7 @@ python talk.py
       4) "2"
 ```
 
-Your IDs will differ, because they hold your clock's time.
+Your IDs will look different, since they come from your own clock.
 
 ```
 python check.py 7
@@ -256,21 +256,21 @@ python check.py 7
 
 **In:** When would you use a stream instead of a list?
 
-**Out:** A list hands each item to one worker, and then the item is gone. A stream keeps its entries, so several readers can follow the same events, each at its own speed, and old entries can be read again. The reader remembers its own position as an ID, and the server does not have to.
+**Out:** With a list, each item goes to one worker and then it's gone. A stream keeps its entries, so several readers can follow the same events at their own speed, and old entries can be read again. Each reader remembers its own position as an ID, so the server doesn't have to.
 
 ## Test yourself
 
-<details><summary>Can the server put a late entry between two old ones?</summary>
+<details><summary>Can the server slip a late entry in between two old ones?</summary>
 
-No. A reader that has already passed that point would never see it.
+No. A reader that's already past that point would never see it.
 </details>
 
 <details><summary>What goes wrong if a reader uses $ for every call?</summary>
 
-Entries that arrive between two calls are missed. Use `$` for the first call only, and after that the last ID you received.
+It misses anything that arrives between two calls. Use `$` for the first call only, and from then on use the last ID you received.
 </details>
 
 <details><summary>How do several workers share one stream?</summary>
 
-Real Redis has *consumer groups* for that. The server then remembers which worker got which entry. This course leaves them out.
+Real Redis has *consumer groups* for that, where the server remembers which worker got which entry. We leave them out in this course.
 </details>

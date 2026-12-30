@@ -1,28 +1,28 @@
 # 8. The last ticket
 
-Run several commands as one step, and notice when somebody was faster.
+Run several commands as one step, and notice when somebody else got there first.
 
-One ticket is left for tonight. Ana and Bo press "Buy" in the same second. Both web servers read "1 left", both sell it, and two people stand in front of one seat.
+There's one ticket left for tonight. Ana and Bo press "Buy" in the same second. Both web servers read "1 left", both sell it, and that evening two people are standing in front of the same seat.
 
-Each command is safe by itself. The trouble starts between the commands, where another client can get in. You need two tools for this: a way to run several commands without a gap, and a way to notice that the world has changed since you looked.
+None of the commands did anything wrong. The problem is what happens between them, because that's when another client can get in. To fix it, you need a way to run several commands with no gap in between, and a way to notice that something changed after you looked.
 
 ## Tool one: a queue of commands
 
-After `MULTI` the server stops running this client's commands and writes them on a list. `EXEC` runs the whole list without a pause. With one thread this is easy: just do not go back to the event loop until you are done.
+After a client sends `MULTI`, the server stops running its commands and writes them on a list instead. When `EXEC` arrives, it runs the whole list without a break. With one thread that's easy to guarantee, because you simply don't go back to the event loop until you're finished.
 
-But there is a catch. While commands are being queued, the client gets no results. It cannot read the number of tickets, think about it and then decide, all inside one transaction.
+There's a catch, though. The client doesn't get any results while its commands are being queued. So it can't read the number of tickets, think about it, and then decide what to do, all within one transaction.
 
 ## Tool two: watch what you read
 
-So the client reads first and says "tell me if this changes". That is `WATCH`. If anybody touches the key before `EXEC`, then `EXEC` does nothing and says so. The client starts over with fresh data.
+So the client does its reading first, and tells the server to keep an eye on what it read. That's `WATCH`. If anyone touches the key before `EXEC`, then `EXEC` does nothing and says so, and the client starts over with fresh data.
 
-[Figure: Two buyers, one ticket](https://jeyavardhan-l.github.io/creating-redis/transactions.html#watch) Step through the sale without WATCH first and look at the stock at the end. Then turn WATCH on and do it again.
+[Figure: Two buyers, one ticket](https://jeyavardhan-l.github.io/creating-redis/transactions.html#watch) Go through the sale without WATCH first, and look at the stock when you're done. Then turn WATCH on and go through it again.
 
-Nobody had to wait for anybody. This is called *optimistic locking*: go ahead, and check at the end whether you were disturbed. It is quick when conflicts are rare, and with a lock everybody would pay every time.
+Notice that nobody ever had to wait for anybody else. This approach is called *optimistic locking*: you go ahead as if nothing will go wrong, then check at the end whether something did. When conflicts are rare, it's a lot cheaper than making everyone line up for a lock.
 
 ## Step 1: what a client remembers
 
-The queue belongs to the client, so two clients can be queueing at once. Add these lines to the session:
+Each client has its own queue, so that two of them can be queueing at the same time. Add these lines to the session:
 
 ```python extend server.py Session.__init__
         self.queue = None           # a list between MULTI and EXEC
@@ -31,11 +31,11 @@ The queue belongs to the client, so two clients can be queueing at once. Add the
         self.stale = False          # one of them has changed
 ```
 
-> **Trap.** `None` and an empty list are two different states here. Right after `MULTI` the queue is empty and the transaction is open. So test `queue is not None`, and never just `if queue`.
+> **Trap.** `None` and an empty list mean different things here. Right after `MULTI` the queue is empty, but the transaction is open. So check `queue is not None`, because a plain `if queue` gets this wrong.
 
 ## Step 2: queue instead of run
 
-In `dispatch`, after the command has been checked, one question comes first: is a transaction open? The five commands that control transactions run at once all the same.
+Once `dispatch` has checked a command, it now has to ask whether a transaction is open. If so, the command goes into the queue. The only exceptions are the five commands below, which always run right away.
 
 ```python add server.py
 NEVER_QUEUED = {"MULTI", "EXEC", "DISCARD", "WATCH", "QUIT"}
@@ -80,14 +80,15 @@ NEVER_QUEUED = {"MULTI", "EXEC", "DISCARD", "WATCH", "QUIT"}
 from resp import Status
 ```
 
-There are two kinds of failure, and they are treated differently:
+Commands can go wrong at two different moments, and Redis treats them differently.
 
-- **While queueing.** A misspelled command can never run. The client hears about it at once, `broken` is set, and `EXEC` will refuse the whole list.
-- **While running.** `INCR` on a word fails when its turn comes. Its error goes into the results, and the other commands still run. Nothing is undone, which surprises people who know databases.
+A misspelled command is caught while queueing. It could never run, so the client hears about it straight away, `broken` is set, and `EXEC` will refuse the whole list later.
+
+Something like `INCR` on a word only fails when its turn comes. Its error ends up among the results, and all the other commands still run. Nothing gets undone, which comes as a shock to people who are used to SQL databases.
 
 ## Step 3: the five commands
 
-`EXEC` first copies what it needs, then cleans up, and only then decides. That way no path can forget to clean up.
+`EXEC` copies what it needs, cleans up, and only then decides what to do. In that order, there's no way to leave through a side door and forget the cleaning.
 
 ```python new transactions.py
 """MULTI, EXEC and WATCH."""
@@ -148,7 +149,7 @@ def unwatch(server, session):
 
 ## Step 4: mark the watchers
 
-The server keeps a table from key to the clients watching it. The two doorbells from chapter 2 mark them. An expired key counts as a change too.
+The server keeps a table that says who's watching which key. When one of the two doorbells from chapter 2 rings, it marks the clients on that list. A key that expires counts as changed, too.
 
 ```python extend server.py Server.__init__
         self.watchers = {}          # key -> sessions watching it
@@ -202,14 +203,14 @@ OK
 QUEUED
 ```
 
-Before you go on, change the stock from a second terminal with `SET stock 0`. Then come back:
+Before you go on, open a second terminal and change the stock with `SET stock 0`. Then come back to the first one:
 
 ```
 6379> EXEC
 (nothing)
 ```
 
-Nothing ran. The stock is still 0, and not -1.
+Nothing ran. The stock is still 0, where it would have been -1 without `WATCH`.
 
 ```
 python check.py 8
@@ -219,21 +220,21 @@ python check.py 8
 
 **In:** Does a Redis transaction roll back when a command fails?
 
-**Out:** No. If a command is malformed, the whole transaction is refused before it starts. If a command fails while running, its error is one of the results and the others stay done. What `MULTI` and `EXEC` promise is that nobody else's commands run in between. `WATCH` adds that nothing runs at all if a key you read has changed.
+**Out:** No. If a command is malformed, the whole transaction is refused before it starts. If a command fails while it's running, you get its error as one of the results and the others stay done. What `MULTI` and `EXEC` do promise is that nobody else's commands run in between. Add `WATCH`, and nothing runs at all if a key you read has changed.
 
 ## Test yourself
 
-<details><summary>Is a client told at once when a watched key changes?</summary>
+<details><summary>Does the client hear about it as soon as a watched key changes?</summary>
 
-No. It finds out at `EXEC`. Until then it may go on queueing commands that will never run.
+No, it only finds out at `EXEC`. Until then it might keep queueing commands that are never going to run.
 </details>
 
 <details><summary>Somebody writes the same value again. Does that count as a change?</summary>
 
-Yes. The server does not compare values. It only knows that the key was written.
+Yes. The server doesn't compare values. All it knows is that somebody wrote to the key.
 </details>
 
-<details><summary>Why may a blocking command not wait inside a transaction?</summary>
+<details><summary>Why can't a blocking command wait inside a transaction?</summary>
 
-Nobody else can run while the queue is running, so nobody could ever push the item it is waiting for. It answers as if its time had run out.
+While the queue is running, no other client gets a turn, so nobody could ever push the item it's waiting for. It answers as if its time had already run out.
 </details>

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>9. Everyone who is listening · Build Redis</title>
-<meta name="description" content="Send a message to all clients that want it, right now.">
+<meta name="description" content="Send a message to every client that wants it, the moment it happens.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/pubsub.html">
 <meta property="og:title" content="9. Everyone who is listening · Build Redis">
-<meta property="og:description" content="Send a message to all clients that want it, right now.">
+<meta property="og:description" content="Send a message to every client that wants it, the moment it happens.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/pubsub.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,17 +26,17 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">09 &middot; Everyone who is listening</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 09</span><h1>Everyone who is listening</h1><p class="lede">Send a message to all clients that want it, right now.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 09</span><h1>Everyone who is listening</h1><p class="lede">Send a message to every client that wants it, the moment it happens.</p></header>
 <div class="prose">
-<details class="jump"><summary>On this page</summary><ol><li><a href="#a-radio-station-not-a-mailbox">A radio station, not a mailbox</a></li><li><a href="#step-1-a-place-for-more-checks">Step 1: a place for more checks</a></li><li><a href="#step-2-who-listens-to-what">Step 2: who listens to what</a></li><li><a href="#step-3-publish">Step 3: publish</a></li><li><a href="#step-4-clients-that-leave">Step 4: clients that leave</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>On the page of a popular show, Nightowl displays “12 seats left”, and the number should change while people look at it. Asking the server every second would be wasteful. It is better if the server speaks up by itself when something happens.</p>
-<p>So far, every reply answered a question. Now a client says once “I want to hear about <code>seats</code>”, and after that messages simply arrive. The name it listens to is a <em>channel</em>. Listening is <em>subscribing</em>, and sending is <em>publishing</em>.</p>
-<h2 id="a-radio-station-not-a-mailbox">A radio station, not a mailbox</h2>
-<figure class="fig" id="broadcast"><span class="fig-label">FIG_019</span><div class="fig-body" data-fig="broadcast"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Publish and subscribe</b> Click the listeners to let them join or leave, then publish. The reply to PUBLISH says how many got the message.</figcaption></figure>
-<p>Think of a radio. Whoever is tuned in hears the song. Whoever switches on later has missed it. The server keeps nothing: if nobody listens, the message is gone. When messages must not be lost, use the stream from chapter 7.</p>
+<details class="jump"><summary>On this page</summary><ol><li><a href="#it-works-like-a-radio">It works like a radio</a></li><li><a href="#step-1-a-place-for-more-checks">Step 1: a place for more checks</a></li><li><a href="#step-2-who-listens-to-what">Step 2: who listens to what</a></li><li><a href="#step-3-publish">Step 3: publish</a></li><li><a href="#step-4-clients-that-leave">Step 4: clients that leave</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
+<p>When you look at a popular show on Nightowl, the page says “12 seats left”, and that number ought to change while you’re looking at it. The page could ask the server every second, but with thousands of visitors that’s an awful lot of asking for a number that mostly stays the same. It would be nicer if the server spoke up when there was news.</p>
+<p>Up to now, everything your server sent was an answer to a question. Now a client can say once that it wants to hear about <code>seats</code>, and from then on messages just turn up. The name it listens to is a <em>channel</em>. Listening is called <em>subscribing</em>, and sending is called <em>publishing</em>.</p>
+<h2 id="it-works-like-a-radio">It works like a radio</h2>
+<figure class="fig" id="broadcast"><span class="fig-label">FIG_019</span><div class="fig-body" data-fig="broadcast"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Publish and subscribe</b> Click the pages to let them join or leave, then publish something. The reply to PUBLISH tells you how many got the message.</figcaption></figure>
+<p>If your radio is on, you hear the song. If you switch it on a minute later, you’ve missed it, and the station won’t play it again just for you. Your server doesn’t keep the messages either, so if nobody’s listening, the message is gone. When you can’t afford to lose any, use the stream from chapter 7.</p>
 <h2 id="step-1-a-place-for-more-checks"><span class="step">Step 1</span>A place for more checks</h2>
-<p>A client that listens is in a special state. In the version of RESP you built, a message that was pushed and a reply to a command look the same. If a listening client sent <code>GET</code>, it could not tell the answer from a message. So a listening client may only use a few commands.</p>
-<p>That is a new kind of refusal, and chapters 12 and 13 each bring another. Instead of making <code>refuse</code> longer every time, give it a list of checks.</p>
+<p>A client that’s listening is in a slightly odd position. In the version of RESP you’ve built, a message and a reply look exactly the same. If a listening client sent <code>GET</code>, it couldn’t tell the answer from a message that happened to arrive just then. So while it’s listening, it may only use a handful of commands.</p>
+<p>That gives you a new reason to refuse a command, and chapters 12 and 13 will each bring another one. You could keep adding <code>if</code>s to <code>refuse</code>, but a list of checks is easier to live with.</p>
 <div class="excerpt"><header><span><b>commands.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="commands.py: Add to the end"><code data-code>CHECKS = []                         <span class="tk-c"># each one returns a problem or None</span>
 
 
@@ -62,9 +62,9 @@
 </code></pre></div>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the imports"><code data-code><span class="tk-k">from</span> commands <span class="tk-k">import</span> CHECKS
 </code></pre></div>
-<p>A session without a connection does not exist yet. It appears in chapter 10, when the server runs commands from a file.</p>
+<p>You may wonder how a session could have no connection. It can’t yet. Those turn up in chapter 10, when the server starts running commands it reads from a file.</p>
 <h2 id="step-2-who-listens-to-what"><span class="step">Step 2</span>Who listens to what</h2>
-<p>As with sorted sets, keep two views. From channel to listeners, for publishing. From client to channels, for counting and cleaning up.</p>
+<p>This is a bit like the sorted sets, where you kept the same information in two forms. To publish, you need to go from a channel to its listeners. To count and to clean up, you need to go from a client to its channels.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.__init__"><span class="ctx">class Server:
     def __init__(self, options):
         ...
@@ -116,7 +116,7 @@ WHILE_LISTENING = {<span class="tk-s">"SUBSCRIBE"</span>, <span class="tk-s">"UN
             [<span class="tk-s">b"unsubscribe"</span>, name, len(session.channels)])
     <span class="tk-k">return</span> NO_REPLY
 </code></pre></div>
-<p><code>SUBSCRIBE a b</code> sends two replies, one for each channel. That is why the function sends them itself and returns <code>NO_REPLY</code>. The number in each reply says how many channels this client now has.</p>
+<p><code>SUBSCRIBE a b</code> sends back two replies, one per channel. A normal command can only return one, so this function does its own sending and returns <code>NO_REPLY</code>. The number in each reply says how many channels this client is on by now.</p>
 <h2 id="step-3-publish"><span class="step">Step 3</span>Publish</h2>
 <div class="excerpt"><header><span><b>pubsub.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="pubsub.py: Add to the end"><code data-code>@command(<span class="tk-s">"PUBLISH"</span>, 2)
 <span class="tk-k">def</span> publish(server, session, name, text):
@@ -125,8 +125,8 @@ WHILE_LISTENING = {<span class="tk-s">"SUBSCRIBE"</span>, <span class="tk-s">"UN
         connection.send([<span class="tk-s">b"message"</span>, name, text])
     <span class="tk-k">return</span> len(listeners)
 </code></pre></div>
-<p><code>list(...)</code> makes a copy first. If a client leaves while you go through the set, Python would complain that the set has changed.</p>
-<p><code>PING</code> has a special answer for listeners, in the shape of the other messages:</p>
+<p>The <code>list(...)</code> makes a copy before the loop starts. If a client left halfway through and you were looping over the original set, Python would complain that it changed size.</p>
+<p><code>PING</code> has a special answer for listeners, in the same shape as their other messages:</p>
 <div class="excerpt"><header><span><b>basic.py</b> <span class="do">Replace ping</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="basic.py: Replace ping"><code data-code>@command(<span class="tk-s">"PING"</span>, 0, 1)
 <span class="tk-k">def</span> ping(server, session, text=<span class="tk-k">None</span>):
     <span class="tk-k">if</span> session.channels:
@@ -134,7 +134,7 @@ WHILE_LISTENING = {<span class="tk-s">"SUBSCRIBE"</span>, <span class="tk-s">"UN
     <span class="tk-k">return</span> Status(<span class="tk-s">"PONG"</span>) <span class="tk-k">if</span> text <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">else</span> text
 </code></pre></div>
 <h2 id="step-4-clients-that-leave"><span class="step">Step 4</span>Clients that leave</h2>
-<p>A closed connection must not stay in the table. <code>forget</code> from chapter 8 is the right place.</p>
+<p>When a connection closes, it has to come out of the table. You already have a good place for that, <code>forget</code> from chapter 8.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.forget</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.forget"><span class="ctx">class Server:
     def forget(self, connection):
         ...
@@ -143,8 +143,8 @@ WHILE_LISTENING = {<span class="tk-s">"SUBSCRIBE"</span>, <span class="tk-s">"UN
 </code></pre></div>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the imports"><code data-code><span class="tk-k">import</span> pubsub
 </code></pre></div>
-<p>This time the import goes into <code>server.py</code>, because the server uses it. That also puts the commands in the table.</p>
-<div class="trap"><p><strong>Trap.</strong> A listener that stops reading is dangerous. Its messages pile up in <em>your</em> memory. Redis disconnects a listener when too much is waiting for it. Your server does not, and adding a limit is a good exercise.</p></div>
+<p>This time the import goes into <code>server.py</code>, because the server itself uses it. The commands end up in the table all the same.</p>
+<div class="trap"><p><strong>Trap.</strong> Watch out for a listener that stops reading. Its messages pile up in <em>your</em> memory. Redis disconnects a listener when too much is waiting for it, and your server doesn’t, so adding a limit is a good exercise.</p></div>
 <h2 id="see-it-work">See it work</h2>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
 6379&gt; SUBSCRIBE seats
@@ -157,20 +157,20 @@ WHILE_LISTENING = {<span class="tk-s">"SUBSCRIBE"</span>, <span class="tk-s">"UN
 6379&gt; PUBLISH seats "12 left"
 (number) 1
 </code></pre></div>
-<p>The message appears in the first terminal at once.</p>
+<p>The message shows up in the first terminal right away.</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 9
 </code></pre></div>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">What is the difference between pub/sub and a stream?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Pub/sub delivers to whoever is connected at that moment and stores nothing. It suits things that only matter now, such as a live counter. A stream keeps its entries, so a reader that was away can catch up. If losing a message would be a problem, use the stream.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">What is the difference between pub/sub and a stream?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Pub/sub delivers to whoever is connected at that moment and doesn’t store anything. That’s fine for things that only matter right now, like a live counter. A stream keeps its entries, so a reader that was away can catch up. If losing a message would be a problem, I’d use the stream.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
 <details><summary>PUBLISH returned 0. Is that an error?</summary>
-<p>No. Nobody was listening, and the message is gone.</p>
+<p>No, it just means nobody was listening. The message is gone.</p>
 </details>
 <details><summary>PUBLISH returned 3. Have three clients read the message?</summary>
-<p>The server has written it to three connections. A client may still be busy, or lose its connection before it reads.</p>
+<p>Not necessarily. The server has written it to three connections, but a client might still be busy, or it might lose its connection before it gets around to reading.</p>
 </details>
-<details><summary>Why keep the channels of each client, when the server’s table has everything?</summary>
-<p>When a client leaves, you would have to look through every channel to find it. With its own set you know where to go.</p>
+<details><summary>Why keep a set of channels for each client when the server’s table has all of it?</summary>
+<p>When a client leaves, you’d have to search every channel to find out where it was listening. With its own set, you know where to go.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 9</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="09_pubsub" hidden>Mark as done</button></div>
 </div>

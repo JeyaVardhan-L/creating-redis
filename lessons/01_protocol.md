@@ -1,26 +1,26 @@
 # 1. The first conversation
 
-Two programs, one connection. Teach yours to hear a command and answer it.
+Get two programs talking, and teach yours to understand a command and answer it.
 
-Meet Nightowl, a small site that sells concert tickets. Its web pages are fast to write and slow to serve, because every visit asks the database the same questions. Nightowl wants a second program that keeps answers in memory and hands them back at once. That program is what you will build, and in thirteen chapters it will speak the same language as Redis.
+Nightowl is a small site that sells concert tickets, and it has a problem you've probably seen before: every time someone opens a page, the site asks its database the same questions all over again. The answers hardly ever change, but the visitor waits for them anyway. What Nightowl would like is a second program that remembers the answers and hands them back straight away. You're going to write that program, and by chapter 13 it will speak the same language as Redis.
 
-First the two programs have to talk. The web server is the *client*: it asks. Your program is the *server*: it waits for questions and answers them. They are joined by a TCP connection, which works like a pipe. Bytes go in at one end and come out at the other in the same order.
+Before it can remember anything, though, it has to be able to talk. The website's program is the *client*, which just means it's the one asking. Yours is the *server*, the one that sits there waiting for questions. Between them runs a TCP connection, and you can picture it as a pipe: bytes go in at one end and come out at the other in the same order.
 
 ## The pipe has no message borders
 
-Here is the surprise that every network program has to deal with. TCP keeps the order of your bytes, and it does not keep your messages apart. If the client sends two commands, you may receive both in one read, or one and a half.
+This catches almost everyone the first time they write a network program. TCP promises to keep your bytes in order, but it has no idea what a "message" is. If the client sends two commands, you might get both in one read. You might also get one and a half, and the missing half a moment later.
 
-[Figure: Where does a message end?](https://jeyavardhan-l.github.io/creating-redis/protocol.html#cut) Move the slider to choose where the network cuts the bytes. Then press Deliver twice and watch what your program can do after each part.
+[Figure: Where does a message end?](https://jeyavardhan-l.github.io/creating-redis/protocol.html#cut) Use the slider to pick where the network cuts the bytes. Then press Deliver twice and see what your program can do with each part.
 
-So the server needs two things: a *buffer*, which keeps the bytes that have arrived so far, and a rule that says when a whole command is in it. That rule is called *framing*.
+So you'll need somewhere to keep the bytes that have arrived so far, which is called a *buffer*, and some way to tell when there's a whole command in it. Working out where one message stops and the next begins is known as *framing*.
 
 ## Redis announces every size
 
-You could end each message with a special character. Then no value could ever contain that character. Redis does something better: it says how long each piece is before sending it. The language is called RESP.
+You could end each message with a special character, and plenty of protocols do. The trouble is that no value could ever contain that character. Redis gets around this by saying how long each piece is before sending it. Its language is called RESP, and it's simple enough to read by eye.
 
-[Figure: A command as bytes](https://jeyavardhan-l.github.io/creating-redis/protocol.html#bytes) Type any command. Each card is one piece of what goes down the pipe, with the reason it is there.
+[Figure: A command as bytes](https://jeyavardhan-l.github.io/creating-redis/protocol.html#bytes) Type any command you like. Each card is one piece of what goes down the pipe, with a note on why it's there.
 
-`\r\n` is how text shows two bytes, *carriage return* and *line feed*. It ends every line of RESP. The first byte of a line tells you what follows:
+The `\r\n` you see everywhere stands for two bytes, *carriage return* and *line feed*, a pair that goes back to the days of typewriters. Every line of RESP ends with it. The first byte of a line tells you what's coming:
 
 | First byte | Meaning | Example |
 |---|---|---|
@@ -30,11 +30,11 @@ You could end each message with a special character. Then no value could ever co
 | `:` | A whole number | `:42\r\n` |
 | `-` | An error | `-ERR no such thing\r\n` |
 
-Commands always arrive as a list of `$` values. A length of `-1` means "nothing here": `$-1\r\n` is a missing value.
+Commands always arrive as a list of `$` values. There's one odd case to know about: a length of `-1` means "nothing here", so `$-1\r\n` is a missing value.
 
 ## Step 1: turn values into bytes
 
-Work in the `workspace` folder. Begin with replies, because writing is easier than reading. Two small classes keep a status and an error apart from ordinary text.
+Everything you write goes in the `workspace` folder. We'll start with replies, since writing RESP is easier than reading it. The two small classes at the top are there so that a status like `OK` or an error can't be mixed up with ordinary text.
 
 ```python new resp.py
 """RESP, the language Redis clients speak."""
@@ -82,11 +82,11 @@ def encode(value):
     return b"*%d\r\n" % len(value) + b"".join(encode(v) for v in value)
 ```
 
-The last line handles lists. It calls `encode` on each item, so lists inside lists work without extra code.
+The last line deals with lists by calling `encode` on each item, which means a list inside a list works too and you didn't have to do anything for it.
 
 ## Step 2: find one whole command
 
-The reader looks at the buffer and gives one of two answers: "here is a command, and it ends at byte 21", or "it has not all arrived yet". The second answer is `None`. It is normal and happens all the time.
+Now the reading. Your reader looks at the buffer and says either "here's a command, and it ends at byte 21" or "I don't have all of it yet". For the second case it returns `None`. That isn't an error, it's going to happen constantly.
 
 ```python add resp.py
 def read_number(buffer, at, limit):
@@ -139,9 +139,9 @@ def take_plain_line(buffer, at):
     return bytes(buffer[at:end]).split(), end + 1
 ```
 
-Two details matter here. The reader uses the announced size and never searches the value for `\r\n`, so a value may contain anything. And it refuses sizes above a limit, because otherwise one client could ask you to wait for more bytes than your computer can hold.
+Notice that the reader takes exactly as many bytes as were announced and never goes looking for `\r\n` inside a value, so a value can contain anything at all. It also refuses sizes above a limit. Without that, a single client could announce more bytes than your computer can hold and leave you waiting for them.
 
-Now test it at every possible cut. This loop is worth more than a dozen examples chosen by hand. Save it as `try.py` in `workspace` and run it. If it prints nothing, everything is right.
+Time to test it, by cutting a message at every possible point. This little loop finds more bugs than a dozen examples you'd come up with yourself. Save it as `try.py` in `workspace` and run it. If it prints nothing, you're good.
 
 ```python try
 from resp import take_command
@@ -154,7 +154,7 @@ assert take_command(whole) == ([b"ECHO", b"hi"], len(whole))
 
 ## Step 3: a table of commands
 
-By the last chapter there will be about sixty commands. A long chain of `if` would hurt, so keep a dictionary from name to function. The `@command` line above a function puts it in that dictionary, together with how many words it accepts.
+You'll have about sixty commands by the last chapter, and nobody wants to read an `if` chain that long. Keep a dictionary that goes from a command's name to its function. Writing `@command` above a function puts it in there, along with how many words it accepts.
 
 ```python new commands.py
 """The table of commands. Every chapter adds to it."""
@@ -180,7 +180,7 @@ def command(name, least, most=None, writes=False):
     return register
 ```
 
-The first commands are the simplest ones Redis has. `PING` asks "are you there?" and `ECHO` repeats what you say.
+The first two commands are about as simple as Redis gets. `PING` asks if you're there, and `ECHO` says back whatever you sent.
 
 ```python new basic.py
 """Commands that do not touch any data."""
@@ -212,13 +212,13 @@ def command_list(server, session, *words):
 
 ## Step 4: one thread, many clients
 
-Nightowl has several web servers, so several clients will be connected at once. Must each have its own thread? Redis says no. One thread asks the operating system "which connections have something for me?", handles those, and asks again. This is an *event loop*.
+Nightowl runs several web servers, so you'll have several clients connected at the same time. You might expect to need a thread for each one, but Redis runs its commands on a single thread. That thread asks the operating system which connections have something to say, deals with those, and then asks again. This is an *event loop*.
 
-[Figure: One thread serves everyone](https://jeyavardhan-l.github.io/creating-redis/protocol.html#loop) Watch the loop take one command at a time. Then turn on the slow command and see who has to wait.
+[Figure: One thread serves everyone](https://jeyavardhan-l.github.io/creating-redis/protocol.html#loop) Press Run and watch the loop take one command at a time. Then switch on the slow command and see who ends up waiting.
 
-Because only one command runs at any moment, no command ever sees another one half finished. You will lean on that in chapters 3 and 8. The price is in the figure: a slow command holds up everybody.
+Since only one command runs at a time, no command can ever catch another one halfway through its work. You'll be glad of that in chapters 3 and 8. The downside is the one you saw in the figure: if a command is slow, everybody waits for it.
 
-Python's `asyncio` gives you the loop. You write a class with one object per client, and `data_received` is called whenever bytes arrive.
+Python's `asyncio` already has the loop. You write a class, `asyncio` makes one object of it per client, and it calls `data_received` whenever bytes come in.
 
 ```python new server.py
 """The server: connections on one side, commands on the other."""
@@ -312,11 +312,11 @@ class Server:
         await listener.serve_forever()
 ```
 
-Look at the `while` in `pump`. It is the reason one packet with 500 commands works: the server goes on until `take_command` says that nothing whole is left.
+Have a look at the `while` in `pump`. When a client packs 500 commands into one packet, that loop is why they all get answered: it keeps going until `take_command` says there's nothing whole left.
 
 ## Step 5: start it
 
-Replace everything in `main.py`:
+Replace everything in `main.py` with this:
 
 ```python new main.py
 """Starts the server: python main.py --port 6379"""
@@ -342,7 +342,7 @@ if __name__ == "__main__":
         pass
 ```
 
-`import basic` looks unused. It is there so that the file runs once and its commands enter the table.
+Your editor may tell you that `import basic` is unused. Leave it in. Importing the file is what runs it, and running it is what puts its commands into the table.
 
 ## See it work
 
@@ -352,7 +352,7 @@ Start your server in one terminal, from the course folder:
 python workspace/main.py
 ```
 
-Open a second terminal and talk to it:
+Then open a second terminal and say hello:
 
 ```
 python talk.py
@@ -364,33 +364,33 @@ PONG
 (error) ERR unknown command 'SING'
 ```
 
-Then let the checker try the difficult cases, such as commands that arrive one byte at a time:
+You've got a working server. Now let the checker be mean to it, for example by sending a command one byte at a time:
 
 ```
 python check.py 1
 ```
 
-> **Trap.** Handling one command per read works when you test by hand and fails under load. If `test_many_commands_in_one_packet` fails, look at the loop in `pump`.
+> **Trap.** If you handle only one command per read, everything looks fine while you test by hand, and then it breaks as soon as there's real traffic. When `test_many_commands_in_one_packet` fails, the loop in `pump` is the place to look.
 
 ## Say it out loud
 
 **In:** How does a server know where one command ends and the next begins?
 
-**Out:** The protocol says so. In RESP every command starts with the number of values, and every value starts with its length in bytes. The server keeps arriving bytes in a buffer and takes a command out only when all the announced bytes are there. One read may hold half a command or fifty of them.
+**Out:** The protocol tells it. In RESP, a command starts with how many values it has, and each value starts with its length in bytes. The server collects whatever arrives in a buffer and only takes a command out once all the announced bytes are there. A single read might bring half a command, or fifty of them.
 
 ## Test yourself
 
-<details><summary>Why not split the input on line breaks?</summary>
+<details><summary>Why not just split the input on line breaks?</summary>
 
-A value may contain `\r\n` itself, and splitting would cut it in two. The announced length says exactly how many bytes to take, whatever they are.
+Because a value is allowed to contain `\r\n`, and then you'd cut it in two. With the length announced up front, you know exactly how many bytes to take and don't care what they are.
 </details>
 
-<details><summary>A client sends 500 commands without waiting. What does it gain?</summary>
+<details><summary>A client sends 500 commands without waiting for replies. What does it gain?</summary>
 
-It pays for one trip across the network instead of 500. The server answers all of them in order. This is called pipelining.
+It pays for one trip across the network instead of 500, and the server still answers everything in order. This is called pipelining.
 </details>
 
 <details><summary>Why close the connection after invalid bytes?</summary>
 
-Once framing is lost you cannot know where the next command starts. Guessing could run part of a value as a command.
+Once you've lost your place, there's no way to tell where the next command starts. If you guess wrong, you could end up running part of somebody's value as a command.
 </details>

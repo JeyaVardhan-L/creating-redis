@@ -114,7 +114,7 @@ code, pre, kbd { font-family: var(--mono); }
 .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 22px; }
 .cover h1 { font-weight: 500; font-size: clamp(40px, 6.4vw, 76px); line-height: 1.04; letter-spacing: -0.02em; margin: 0 0 28px; max-width: 14ch; }
 .cover h1 em { font-style: italic; font-weight: 400; color: var(--blue); }
-.columns { column-count: 3; column-gap: 48px; font-size: 17px; }
+.columns { column-count: 3; column-gap: 48px; font-size: 17px; margin-bottom: 20px; }
 .columns p { margin: 0 0 1.1em; break-inside: avoid; }
 .columns p:first-child { font-weight: 600; }
 .start { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 0; }

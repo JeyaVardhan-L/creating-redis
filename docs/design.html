@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Inside the finished server · Build Redis</title>
-<meta name="description" content="What happens to one command on its way through, and where your server and real Redis differ.">
+<meta name="description" content="Follow one command all the way through, and see where your server and real Redis differ.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/design.html">
 <meta property="og:title" content="Inside the finished server · Build Redis">
-<meta property="og:description" content="What happens to one command on its way through, and where your server and real Redis differ.">
+<meta property="og:description" content="Follow one command all the way through, and see where your server and real Redis differ.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/design.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,29 +26,29 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">Inside the finished server</div>
 <article>
-<header class="chapter-head"><h1>Inside the finished server</h1><p class="lede">What happens to one command on its way through, and where your server and real Redis differ.</p></header>
+<header class="chapter-head"><h1>Inside the finished server</h1><p class="lede">Follow one command all the way through, and see where your server and real Redis differ.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#the-life-of-one-command">The life of one command</a></li><li><a href="#three-decisions-that-shape-everything">Three decisions that shape everything</a></li><li><a href="#the-files">The files</a></li><li><a href="#what-it-does-not-do-well">What it does not do well</a></li><li><a href="#compared-with-real-redis">Compared with real Redis</a></li></ol></details>
-<p>Read this after chapter 12. It puts all the parts next to each other.</p>
+<p>This page makes most sense after chapter 12, when you’ve built all the parts and want to see how they fit together.</p>
 <h2 id="the-life-of-one-command">The life of one command</h2>
-<p>A client sends <code>SET stock 12 EX 60</code>. All of this happens before any other client gets a turn.</p>
+<p>A client sends <code>SET stock 12 EX 60</code>. Everything below happens before any other client gets a turn.</p>
 <figure class="fig" id="machine"><span class="fig-label">FIG_027</span><div class="fig-body" data-fig="machine"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>One command, all the way through</b> Step through it, or press Play. Each step names the function that does the work.</figcaption></figure>
 <h2 id="three-decisions-that-shape-everything">Three decisions that shape everything</h2>
 <h3 id="every-change-goes-through-one-place">Every change goes through one place</h3>
-<p>Four parts want to know when a key changes: clients that wait, clients that watch, the log and the replicas. If each command had to tell all four, one of them would be forgotten sooner or later. So the commands know nothing about any of them. They change the store, and the store rings a bell.</p>
-<h3 id="waiting-is-an-object-not-a-sleeping-thread">Waiting is an object, not a sleeping thread</h3>
-<p><code>BLPOP</code>, <code>XREAD</code> and <code>WAIT</code> return a <code>Wait</code>: some keys, a way to try again, a time limit, and an answer for when time runs out. One piece of code handles all three.</p>
-<h3 id="the-log-says-what-happened">The log says what happened</h3>
-<p><code>XADD s *</code> logs the ID that was chosen. <code>BLPOP</code> logs a plain <code>LPOP</code>. The log and the replicas read the same text, so solving this once solves it for both.</p>
+<p>Waiting clients, watching clients, the log and the replicas all want to know when a key changes. If every command had to tell all four of them, you’d forget one sooner or later. So the commands don’t know that any of them exist. They change the store, and the store rings a bell.</p>
+<h3 id="waiting-is-an-object">Waiting is an object</h3>
+<p><code>BLPOP</code>, <code>XREAD</code> and <code>WAIT</code> all return a <code>Wait</code>. It holds some keys, a way to try again, a time limit, and an answer for when the time is up. The same bit of code then handles all three, and no thread has to sleep.</p>
+<h3 id="the-log-records-what-happened">The log records what happened</h3>
+<p><code>XADD s *</code> logs the ID that was picked, and <code>BLPOP</code> logs a plain <code>LPOP</code>. The log and the replicas get exactly the same text, so once it was right for one of them, it was right for the other.</p>
 <h2 id="the-files">The files</h2>
 <div class="table"><table><thead><tr><th scope="col">File</th><th scope="col">Its job</th><th scope="col">Chapter</th></tr></thead><tbody><tr><td><code>resp.py</code></td><td>Bytes to commands, values to bytes</td><td>1</td></tr><tr><td><code>commands.py</code></td><td>The table of commands and the checks at the door</td><td>1, 9</td></tr><tr><td><code>server.py</code></td><td>Connections, dispatch, and the path of every change</td><td>1 to 13</td></tr><tr><td><code>store.py</code></td><td>The data and the deadlines</td><td>2</td></tr><tr><td><code>values.py</code></td><td>Strict numbers, positions</td><td>2, 3</td></tr><tr><td><code>waiting.py</code></td><td>What a command returns when it has nothing yet</td><td>3</td></tr><tr><td><code>aof.py</code>, <code>rdb.py</code></td><td>The log and the snapshots</td><td>10, 11</td></tr><tr><td><code>replication.py</code></td><td>Copies on other machines</td><td>12</td></tr><tr><td><code>access.py</code></td><td>Users and passwords</td><td>13</td></tr></tbody></table></div>
 <p>Every other file holds the commands for one kind of value.</p>
 <h2 id="what-it-does-not-do-well">What it does not do well</h2>
-<p>Knowing the weak points is as useful as knowing what works. Each of these is a good next project.</p>
-<ul><li>A listener that stops reading makes the server hold its messages without a limit.</li><li><code>SAVE</code>, <code>KEYS</code> and <code>FLUSHALL</code> stop everybody while they run.</li><li><code>GEOSEARCH</code> measures every place.</li><li>The log only grows. The server in <code>reference/</code> can shorten it with <code>BGREWRITEAOF</code>.</li><li>A replica that loses its connection for a second gets a whole new copy.</li><li>If the disk is full, a change stays in memory although it could not be logged.</li></ul>
+<p>It helps to know the weak spots. Any of these would make a good next project.</p>
+<ul><li>If a listener stops reading, the server keeps piling up its messages without any limit.</li><li><code>SAVE</code>, <code>KEYS</code> and <code>FLUSHALL</code> hold everybody up while they run.</li><li><code>GEOSEARCH</code> measures the distance to every single place.</li><li>The log only ever grows. The server in <code>reference/</code> can shorten its log with <code>BGREWRITEAOF</code>.</li><li>If a replica loses its connection for one second, it gets a whole new copy.</li><li>If the disk is full, a change stays in memory even though it couldn’t be logged.</li></ul>
 <h2 id="compared-with-real-redis">Compared with real Redis</h2>
 <div class="table"><table><thead><tr><th scope="col"><span class=visually-hidden>Number</span></th><th scope="col">Yours</th><th scope="col">Redis</th></tr></thead><tbody><tr><td>Written in</td><td>Python</td><td>C</td></tr><tr><td>Sorted sets</td><td>A sorted array</td><td>A skip list, and a compact form for small sets</td></tr><tr><td>Streams</td><td>Two lists side by side</td><td>A tree of packed blocks</td></tr><tr><td>Saving in the background</td><td>No</td><td>Yes, in a copied process</td></tr><tr><td>Returning replica</td><td>Full copy</td><td>Goes on from its offset if it can</td></tr><tr><td>Rules for users</td><td>Passwords</td><td>Commands, keys and channels too</td></tr></tbody></table></div>
-<p>For the commands in this course, clients should see the same behaviour. That has been checked against Redis’s public documentation, and not against a running Redis server. The speed is a different matter: Redis is far faster.</p>
+<p>For the commands in this course, clients should see the same behaviour as with Redis. I checked that against Redis’s public documentation, but I haven’t run the two side by side. Speed is another matter: Redis is far faster.</p>
 
 </div>
 </article>

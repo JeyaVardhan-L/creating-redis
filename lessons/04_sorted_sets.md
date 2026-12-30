@@ -1,37 +1,34 @@
 # 4. Who is on top
 
-Keep names in order of a number, and find anyone's place at once.
+Keep names in order of a number, and look up anyone's place straight away.
 
-Nightowl wants a "hot tonight" board: the ten shows that sold the most tickets, always up to date. Sales come in all the time, so the order keeps changing. Sorting everything again after each sale would be a waste.
+Nightowl wants a "hot tonight" board with the ten shows that have sold the most tickets. Sales come in all the time, so the order never sits still for long, and sorting everything again after each sale would be a lot of work for one small change.
 
-A *sorted set* holds names, each with a number called its *score*, and it is always in order.
+Redis has a type for this called a *sorted set*. It holds names, gives each one a number called its *score*, and keeps the whole thing in order as you go.
 
 ## Two questions, two structures
 
-Look at what people ask:
+People will ask this board two rather different things. One is "how many tickets did Luna sell?", where you have the name and want the number. A dictionary is perfect for that. The other is "which ten sold the most?", and for that you want a sorted list.
 
-- "How many tickets did Luna sell?" You know the name and want the number. That calls for a dictionary.
-- "Which ten sold the most?" You want an order. That calls for a sorted list.
+A dictionary can't tell you who's on top, and a sorted list is slow at finding Luna. So you keep both, and you make sure they always change together.
 
-Neither structure is good at both, so keep both and always change them together.
+[Figure: The same data, twice](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#twoviews) Sell some tickets for a show and step through what has to happen. Keep an eye on how the dictionary tells you where to look in the list.
 
-[Figure: The same data, twice](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#twoviews) Sell tickets for a show and step through what has to happen. The dictionary tells you where to look in the list.
+The middle step is the one I'd look at twice. To move Luna, you first have to find her old pair in the sorted list, and that would be slow if you had to search for her name. But the dictionary knows her old score, so you know exactly which pair you're after.
 
-The middle step is the clever one. To move Luna, you first have to find her old pair in the sorted list. You know her old score from the dictionary, so you know exactly which pair to look for.
-
-When two names have the same score, they are ordered by name. The same data always comes back in the same order.
+If two names have the same score, they're ordered by name. That way the same data always comes back in the same order.
 
 ## Finding a place by halving
 
-A sorted list can be searched the way you look up a word in a paper dictionary. Open it in the middle, see which half your word is in, and forget the other half.
+You already know how to search a sorted list if you've ever used a paper dictionary. You open it somewhere in the middle, see which half your word must be in, and forget about the other half.
 
-[Figure: Searching by halving](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#halving) Pick a number to look for and step. Each look throws half of what is left away.
+[Figure: Searching by halving](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#halving) Pick a number to look for and start looking. Each look rules out half of what's left.
 
-Sixteen items take four or five looks. A million items take about twenty. Python has this ready in the `bisect` module.
+With sixteen items this takes four or five looks. With a million items it's still only about twenty. Python has it ready for you in the `bisect` module.
 
 ## Step 1: one class holds both
 
-Commands never touch the dictionary or the list themselves. They call `add` and `remove`, and those keep the two in step.
+Commands never touch the dictionary or the list themselves. They call `add` and `remove`, and those two methods make sure the pair stays in step.
 
 ```python new sorted_sets.py
 """Names in order of a score."""
@@ -77,7 +74,7 @@ class SortedSet:
 KINDS[SortedSet] = "zset"
 ```
 
-Python compares pairs from left to right: first the scores, and if they are equal, the names. That is exactly the order you want, for free.
+There's a nice bit of luck in how Python compares pairs. It looks at the scores first and only looks at the names when the scores are equal, which is the order Redis wants.
 
 ```python try
 from sorted_sets import SortedSet
@@ -92,7 +89,7 @@ assert board.rank(b"volt") == 0
 
 ## Step 2: write scores the way Redis does
 
-Scores are decimal numbers. Whole ones are shown without a point: `10`, not `10.0`.
+Scores are decimal numbers, but whole ones are shown without the point, so you'll see `10` and never `10.0`.
 
 ```python add sorted_sets.py
 def show_score(score):
@@ -103,11 +100,11 @@ def show_score(score):
     return repr(score)
 ```
 
-Infinity is checked first, because `int()` fails on it. It is a useful score: `+inf` always sorts last.
+Infinity gets checked first because `int()` crashes on it. It's a perfectly good score, too: anything with `+inf` always sorts last.
 
-## Step 3: add, with all or nothing
+## Step 3: add all of it or none of it
 
-`ZADD board 1 luna oops volt` has a bad second score. It must not add `luna` and then fail. So check all the input first, and only then change data. Make this a habit in every command: an error leaves no trace.
+Say a client sends `ZADD board 1 luna oops volt`. The second score is nonsense. You don't want to add `luna` and only then notice, so read and check all of the input before you change anything. It's worth doing this in every command you write, because then a command that fails leaves no mess behind.
 
 ```python add sorted_sets.py
 def add_all(server, key, pairs, flags=()):
@@ -144,11 +141,11 @@ def zadd(server, session, key, *words):
     return add_all(server, key, pairs, flags)
 ```
 
-`NX` only adds new names, `XX` only moves known ones, and `CH` makes the reply count both.
+`NX` only adds new names, `XX` only moves names that are already there, and `CH` makes the reply count both kinds.
 
 ## Step 4: ask
 
-`ZRANGE` counts positions exactly like `LRANGE`, so `positions` from chapter 3 does the work again.
+`ZRANGE` counts positions the same way as `LRANGE`, so you can use `positions` from chapter 3 again.
 
 ```python add sorted_sets.py
 @command("ZRANGE", 3, 5)
@@ -225,26 +222,26 @@ python check.py 4
 
 ## What Redis does instead
 
-Putting something into the middle of a sorted array moves everything after it. For small boards that is quick. Redis is built for millions of names and uses a *skip list*: a chain of items with extra lanes on top. The higher the lane, the more items it jumps over.
+When you put something in the middle of a sorted array, everything after it has to shift over. For a small board you'd never notice. Redis is made for sets with millions of names, though, so it uses a *skip list*, which is a chain of items with express lanes on top. The higher the lane, the more items it skips.
 
-[Figure: A skip list](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#skiplist) Pick a target. The search starts in the top lane, goes right while it can, and drops one lane when the next stop would be too far.
+[Figure: A skip list](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#skiplist) Pick a target. The search starts in the top lane, goes right for as long as it can, and drops down a lane when the next stop would be too far.
 
-It finds things about as fast as halving does, and adding an item changes a few links and moves nothing.
+It finds things about as fast as halving does. Adding an item only means changing a few links, and nothing has to shift over.
 
 ## Say it out loud
 
 **In:** Why does a sorted set keep its data twice?
 
-**Out:** Because two kinds of questions are asked. A dictionary gives the score of a name at once. An ordered structure gives the top ten, a range or a rank. The dictionary also helps to update the order: it knows the old score, and with that the old pair can be found quickly and moved.
+**Out:** Because it gets asked two kinds of questions. A dictionary gives you the score of a name right away, and an ordered structure gives you the top ten, a range or someone's rank. The dictionary also helps when a score changes, since it knows the old score and with that you can find the old pair quickly and move it.
 
 ## Test yourself
 
-<details><summary>What if "not a number" were allowed as a score?</summary>
+<details><summary>What would happen if "not a number" were allowed as a score?</summary>
 
-Every comparison with it is false, so it is neither before nor after anything. Halving needs a clear order, and one such value could hide its neighbours. Redis refuses it, and so does `decimal`.
+Every comparison with it comes out false, so it's neither before nor after anything else. Halving only works if the order is clear, and one value like that could make its neighbours impossible to find. Redis refuses it, and so does your `decimal` function.
 </details>
 
-<details><summary>Two shows sold the same number of tickets. Is their order random?</summary>
+<details><summary>Two shows have sold the same number of tickets. Is their order random?</summary>
 
-No. They are ordered by name, byte by byte. A client that reads a long board page by page never sees a name twice for that reason.
+No, they're ordered by name, byte by byte. This means that a client reading a long board page by page won't see the same name twice just because of a tie.
 </details>

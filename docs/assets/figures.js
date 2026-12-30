@@ -262,7 +262,7 @@
       try { figures[body.dataset.fig](body); }
       catch (error) {
         console.error(error);
-        body.replaceChildren(el("p", {}, "This figure failed to load. The text around it says the same thing."));
+        body.replaceChildren(el("p", {}, "This figure didn't load, sorry. The text around it covers the same thing."));
       }
     });
   }
@@ -285,11 +285,11 @@
       buffer.replaceChildren(...(rest ? [...rest].map((c) => cell(c === " " ? "\u00a0" : c, "wash pop")) : [none()]));
       ready.replaceChildren(...(commands.length ? commands.map((c) => el("span", { class: "pill pop" }, c)) : [none()]));
       deliver.textContent = ["Deliver part 1", "Deliver part 2", "Start again"][parts];
-      say.say(parts === 0 ? "The client has sent two commands. The network will hand them over in two parts, cut at the red line."
-        : parts === 2 ? "Now everything is here. The kept bytes and the new ones together make whole commands, and nothing is lost."
-        : !commands.length ? `You got <b>${esc(rest)}</b>. That is not a whole command yet, so keep it in the buffer and wait for more.`
-        : rest ? `One whole command, so run it. After it comes <b>${esc(rest)}</b>, the start of the next one. Keep that part.`
-        : "This time the cut fell exactly between two commands. You cannot count on that.");
+      say.say(parts === 0 ? "The client has sent two commands. They'll reach you in two parts, cut at the red line."
+        : parts === 2 ? "Now you have the rest. Put it behind the bytes you kept and you get whole commands, with nothing missing."
+        : !commands.length ? `You got <b>${esc(rest)}</b>. That's not a whole command yet, so keep it in the buffer and wait for more.`
+        : rest ? `There's a whole command, so you can run it. Behind it is <b>${esc(rest)}</b>, which is the start of the next one. Hang on to that.`
+        : "You got lucky, the cut fell exactly between two commands. Don't count on that happening.");
     }
     body.append(slider("Cut after", 1, text.length - 1, cut, (v) => { cut = v; parts = 0; draw(); }, (v) => `${v} bytes`),
       lane("On the way", way), lane("Your buffer", buffer), lane("Ready to run", ready), say, controls(deliver));
@@ -309,9 +309,9 @@
       const total = list.reduce((sum, w) => sum + size(w) + String(size(w)).length + 5, String(list.length).length + 3);
       const accent = list.find((w) => size(w) !== [...w].length);
       say.say(!list.length ? "Type something, or pick one of the examples."
-        : accent ? `Look at <b>${esc(accent)}</b>: ${[...accent].length} characters, but ${size(accent)} bytes. The number always counts bytes.`
-        : list.some((w) => /\s/.test(w)) ? "A space inside a word is no problem. The reader knows how many bytes to take, so it never has to search for the end."
-        : `${total} bytes in all. Each <b>\\r\\n</b> marks the end of a piece. The blue cards are the words you typed.`);
+        : accent ? `Look at <b>${esc(accent)}</b>. It has ${[...accent].length} characters but takes ${size(accent)} bytes, and the number always counts bytes.`
+        : list.some((w) => /\s/.test(w)) ? "The space doesn't cause any trouble. The reader knows how many bytes to take, so it never has to look for the end."
+        : `That's ${total} bytes in all. The blue cards are the words you typed, and each <b>\\r\\n</b> marks the end of a piece.`);
     }
     const use = (text) => { field.value = text; draw(); };
     body.append(field, controls(label("Try"), ...["SET city Oslo", "PING", 'SET note "two words"', "SET name Zo\u00eb"].map((t) => chip(t, () => use(t)))), cards, say);
@@ -337,7 +337,7 @@
       board.set("s", "<small>waiting for work</small>");
       time.replaceChildren(el("span", { class: "empty" }, "nothing yet"));
       go.textContent = "Run";
-      say.say(slow ? "Client B now asks for something that takes long: KEYS * looks at every key there is." : "Three clients have sent commands at almost the same time. Press Run.");
+      say.say(slow ? "Client B now wants something slow. KEYS * has to look at every single key." : "Three clients have sent commands at almost the same moment. Press Run.");
     }
     async function start() {
       reset();
@@ -348,7 +348,7 @@
         const cost = what === "KEYS *" ? 400 : 1;
         board.mark([id, "s"]);
         if (!await board.fly(id, "s", what, { down: "narrow", ms: 550 }) || mine !== run) return;
-        board.set("s", `<span class="pill">${what}</span><small>${cost > 1 ? "busy, nobody else gets a turn" : "a moment's work"}</small>`);
+        board.set("s", `<span class="pill">${what}</span><small>${cost > 1 ? "busy, nobody else gets a turn" : "done in no time"}</small>`);
         if (cost > 1) board.mark(["a", "c"], "bad");
         time.append(el("span", { class: `pill ${cost > 1 ? "bad" : "soft"} pop`, style: cost > 1 ? "padding-inline: 44px" : "" }, `${id.toUpperCase()} ${cost} ms`));
         await sleep(cost > 1 ? 2200 : 450);
@@ -360,8 +360,8 @@
       board.mark([]);
       board.set("s", "<small>waiting for work</small>");
       go.textContent = "Run again";
-      say.say(slow ? "One slow command, and <b>everyone behind it waited</b>. That is the price of a single thread, so no command may take long."
-        : "Each command took its turn, one after the other. They are so short that nobody noticed. And because only one runs at a time, no locks are needed.");
+      say.say(slow ? "There was only one slow command, but <b>everyone behind it had to wait</b>. With a single thread, you can't afford commands that take long."
+        : "The commands took turns, and they're so short that nobody noticed. Since only one runs at a time, you don't need any locks either.");
     }
     body.append(controls(toggle("Client B sends a slow command", (on) => { slow = on; reset(); })), board.node, el("div", { style: "height:18px" }),
       lane("The thread's day", time), say, controls(go));
@@ -391,12 +391,12 @@
       seen.innerHTML = `<h4>What the client sees</h4><div class="big">${answer || "&ndash;"}</div><small>${last === undefined ? "no GET yet" : `GET front at second ${last}`}</small>`;
       memory.className = `box ${there ? (dead ? "bad" : "on") : "mute"}`;
       memory.innerHTML = `<h4>What is in memory</h4><div class="big">${there ? "front = &lt;page&gt;" : "empty"}</div><small>${there ? `deadline: second 10${dead ? ", already over" : ""}` : `removed at second ${gone}`}</small>`;
-      say.say(stale ? '<span class="bad">Wrong answer.</span> The key died at second 10, but nobody checked, and the client got an old page.'
-        : !there && gone === caught ? "GET found the deadline had passed, removed the key and answered \"nothing\". The client can never see a dead key."
-        : !there ? "Nobody had to ask. The background cleaner came by and freed the memory."
-        : dead && !sweeper ? "The key is dead, but its page still fills memory. Without the background cleaner it stays until somebody asks for it."
-        : dead ? "The deadline is over, and the page is still in memory. That is fine for a moment. Press GET now."
-        : `The key is alive for ${10 - t} more second${10 - t === 1 ? "" : "s"}. GET returns the page.`);
+      say.say(stale ? '<span class="bad">Wrong answer.</span> The key died at second 10, but nobody checked, so the client got an old page.'
+        : !there && gone === caught ? "GET noticed that the deadline had passed, removed the key and answered \"nothing\". A client never gets to see a dead key."
+        : !there ? "Nobody even had to ask. The background cleaner came by and freed the memory."
+        : dead && !sweeper ? "The key is dead, but its page is still taking up memory. With no background cleaner, it stays there until somebody asks for it."
+        : dead ? "The deadline has passed and the page is still in memory. That's fine for a moment. Try GET now."
+        : `The key has ${10 - t} second${10 - t === 1 ? "" : "s"} left, so GET returns the page.`);
     }
     body.append(controls(toggle("Check on access", (on) => { onAccess = on; gets = []; draw(); }, true), toggle("Background cleaner", (on) => { sweeper = on; gets = []; draw(); }, true)),
       time, el("div", { class: "pair" }, seen, memory), say, controls(btn("GET front", () => { gets.push(t); draw(); }, "main"), run));
@@ -410,15 +410,15 @@
     wide: { columns: "1fr 1fr 1fr", areas: ["a r b"], gap: "30px 110px" },
     narrow: { columns: "1fr 1fr", areas: ["a b", "r r"], gap: "48px 16px" },
     scripts: [[
-      { say: "Two visitors arrive in the same moment, one at each web server. The count should go from 7 to 9." },
+      { say: "Two visitors arrive at the same moment, one at each web server. The count should go from 7 to 9." },
       { go: [["a", "r", "GET visits"], ["r", "a", "7"]], set: { a: "<small>knows: 7<br>plans to write 8</small>" }, on: ["a"], say: "Server A reads the count and adds one in its own memory." },
-      { go: [["b", "r", "GET visits"], ["r", "b", "7"]], set: { b: "<small>knows: 7<br>plans to write 8</small>" }, on: ["b"], say: "Before A has written, server B reads too. It also gets 7." },
-      { go: [["a", "r", "SET visits 8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>done</small>" }, on: ["r"], say: "A writes 8. So far, so good." },
-      { go: [["b", "r", "SET visits 8"]], set: { b: "<small>done</small>" }, bad: ["r"], say: '<span class="bad">One visitor is missing.</span> B also writes 8. Two people came, and the count went up by one.' },
+      { go: [["b", "r", "GET visits"], ["r", "b", "7"]], set: { b: "<small>knows: 7<br>plans to write 8</small>" }, on: ["b"], say: "A hasn't written anything back yet when server B reads the count. It gets 7 as well." },
+      { go: [["a", "r", "SET visits 8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>done</small>" }, on: ["r"], say: "A writes 8, and so far everything is fine." },
+      { go: [["b", "r", "SET visits 8"]], set: { b: "<small>done</small>" }, bad: ["r"], say: '<span class="bad">One visitor is missing.</span> B writes 8 as well. Two people came, but the count only went up by one.' },
     ], [
-      { say: "The same two visitors. This time the servers do not read. They say what they want: add one." },
-      { go: [["a", "r", "INCR visits"], ["r", "a", "8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>was told: 8</small>" }, on: ["r"], say: "Redis reads, adds and writes in one go. With one thread, nobody can come in between." },
-      { go: [["b", "r", "INCR visits"], ["r", "b", "9"]], set: { r: '<small>visits</small><div class="big">9</div>', b: "<small>was told: 9</small>" }, on: ["r"], say: '<span class="good">Both visitors are counted.</span> It does not matter who comes first.' },
+      { say: "Here are the same two visitors. This time the servers don't read anything, they just ask Redis to add one." },
+      { go: [["a", "r", "INCR visits"], ["r", "a", "8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>was told: 8</small>" }, on: ["r"], say: "Redis reads, adds and writes in one go. It only has one thread, so nobody can get in between." },
+      { go: [["b", "r", "INCR visits"], ["r", "b", "9"]], set: { r: '<small>visits</small><div class="big">9</div>', b: "<small>was told: 9</small>" }, on: ["r"], say: '<span class="good">Both visitors are counted.</span> It doesn\'t matter who comes first.' },
     ]],
   });
 
@@ -435,11 +435,11 @@
       const n = items.length, from = Math.max(low < 0 ? low + n : low, 0), to = Math.min(high < 0 ? high + n : high, n - 1);
       buttons.forEach((b, i) => (b.disabled = i % 2 ? n === 0 : n === 8));
       row.replaceChildren(...(n ? items.map((item, i) => el("span", { class: "column" }, el("small", {}, i), cell(item, i >= from && i <= to ? "on" : ""), el("small", {}, i - n)))
-        : [el("span", { class: "empty" }, "The list is empty, so the key no longer exists.")]));
+        : [el("span", { class: "empty" }, "The list is empty, so its key is gone too.")]));
       const found = items.slice(from, Math.max(to + 1, from));
       say.say(`<span class="tag">LRANGE mail ${low} ${high}</span>` + (found.length ? `returns <b>${found.join(" ")}</b>. `
-        + (low < 0 || high < 0 ? "Negative numbers count from the right, so -1 is always the last item." : high >= n ? "Stop lies past the end. That is no error, the range just ends earlier." : "Both ends are included.")
-        : "returns an empty list. Start lies behind stop, or past the end."));
+        + (low < 0 || high < 0 ? "Negative numbers count from the right, so -1 is always the last item." : high >= n ? "Stop is past the end, which is fine. The range just ends sooner." : "Both ends are included.")
+        : "returns an empty list, because start comes after stop or is past the end."));
     }
     body.append(controls(label("Left end"), buttons[0], buttons[1], el("span", { class: "gap" }), label("Right end"), buttons[2], buttons[3]), row,
       slider("start", -8, 7, low, (v) => { low = v; draw(); }), slider("stop", -8, 7, high, (v) => { high = v; draw(); }), say);
@@ -459,9 +459,9 @@
     for (const id of ["a", "b"]) {
       wait[id] = btn("", async () => {
         if (busy) return;
-        if (queue.includes(id)) { queue = queue.filter((x) => x !== id); say.say(`Worker ${id.toUpperCase()} closed its connection. Its note is thrown away, so no job can be sent to it by mistake.`); }
-        else if (list.length) { got[id] = list.shift(); say.say("There was already something in the list, so the worker did not have to wait."); }
-        else { queue.push(id); got[id] = null; say.say(queue.length === 1 ? `Worker ${id.toUpperCase()} sent BLPOP and gets no answer yet. The server wrote a note and went on with other clients.` : `Now both are waiting. Worker ${queue[0].toUpperCase()} came first.`); }
+        if (queue.includes(id)) { queue = queue.filter((x) => x !== id); say.say(`Worker ${id.toUpperCase()} hung up. Its note gets thrown away, so no job can be sent to it by mistake.`); }
+        else if (list.length) { got[id] = list.shift(); say.say("There was already something in the list, so this worker didn't have to wait."); }
+        else { queue.push(id); got[id] = null; say.say(queue.length === 1 ? `Worker ${id.toUpperCase()} sent BLPOP and hasn't heard back. The server wrote itself a note and went on with other clients.` : `Now both of them are waiting. Worker ${queue[0].toUpperCase()} was here first.`); }
         draw();
       });
     }
@@ -486,9 +486,9 @@
       }
       busy = false;
       draw();
-      say.say(!served.length ? "Nobody was waiting, so the list keeps it."
-        : served.length === 1 ? `Worker ${served[0]} was first in the notes and got the first job.${list.length ? ` The rest stays in the list.` : queue.length ? " The other one goes on waiting." : ""}`
-        : `Worker ${served[0]} waited longest and got the first job, then worker ${served[1]}.${list.length ? " What is left stays in the list." : ""}`);
+      say.say(!served.length ? "Nobody was waiting, so it stays in the list."
+        : served.length === 1 ? `Worker ${served[0]} was first in the notes and got the first job.${list.length ? ` The rest stays in the list for later.` : queue.length ? " The other one keeps waiting." : ""}`
+        : `Worker ${served[0]} waited longest and got the first job, then worker ${served[1]}.${list.length ? " Whatever is left stays in the list." : ""}`);
     }, "main");
     const one = push(1), three = push(3);
     function draw() {
@@ -528,9 +528,9 @@
       next.textContent = stage === 3 ? "Done" : "Next";
       picks.forEach((b) => (b.disabled = stage > 0));
       say.say([`Which show sold 150 more tickets? Pick one.`,
-        job && `<b>1. Look up the old score.</b> The dictionary knows it at once: ${job.name} has ${job.old}.`,
-        job && `<b>2. Find the old pair and take it out.</b> We look for (${job.old}, ${job.name}). The list is sorted, so halving finds it quickly. Without the old score we would have to read the whole list.`,
-        job && `<b>3. Write the new score into both.</b> ${job.name} now has ${job.now}, and in the list it stands at place ${order(scores).findIndex(([n]) => n === job.name) + 1} of 4.`][stage]);
+        job && `<b>1. Look up the old score.</b> The dictionary has it right away: ${job.name} is at ${job.old}.`,
+        job && `<b>2. Find the old pair and take it out.</b> We know we want (${job.old}, ${job.name}), and since the list is sorted, halving finds it fast. If we didn't know the old score, we'd have to read the whole list.`,
+        job && `<b>3. Write the new score into both.</b> ${job.name} is now at ${job.now}, and in the list it has place ${order(scores).findIndex(([n]) => n === job.name) + 1} of 4.`][stage]);
     }
     const reset = () => { scores = { echo: 95, luna: 120, nova: 210, volt: 340 }; job = null; stage = 0; draw(); };
     body.append(controls(label("Sell 150 for"), ...picks), el("div", { class: "pair" },
@@ -559,9 +559,9 @@
         c.setAttribute("aria-label", `look for ${items[i]}`);
       });
       next.textContent = done ? "Start again" : trail.length ? "Look again" : "Look in the middle";
-      say.say(!last ? `Looking for <b>${target}</b> among ${items.length} numbers. Click another number to look for that one.`
-        : `<span class="tag">Look ${trail.length}</span>${items[last.middle]} is ${last.smaller ? `smaller than ${target}, so it and everything to its left is out.` : items[last.middle] === target ? `the number itself. Its place is here or further left, so everything to the right is out.` : `larger than ${target}, so everything to its right is out.`}`
-          + (done ? ` <span class="good">Only one place is left.</span> ${trail.length} looks for ${items.length} numbers.` : ""));
+      say.say(!last ? `Looking for <b>${target}</b> among ${items.length} numbers. You can click any other number to look for that instead.`
+        : `<span class="tag">Look ${trail.length}</span>${items[last.middle]} is ${last.smaller ? `smaller than ${target}, so you can forget it and everything to its left.` : items[last.middle] === target ? `the number itself. Its place is here or further left, so you can forget everything to the right.` : `larger than ${target}, so you can forget everything to its right.`}`
+          + (done ? ` <span class="good">There's only one place left.</span> It took ${trail.length} looks for ${items.length} numbers.` : ""));
     }
     body.append(row, say, controls(next));
     draw();
@@ -587,13 +587,13 @@
       for (;;) {
         const next = inLane(l)[inLane(l).indexOf(at) + 1];
         if (next && value(next) <= goal) {
-          steps.push({ at: next, from: at, say: `The next stop in this lane is ${value(next)}. That is not too far, so go there.` });
+          steps.push({ at: next, from: at, say: `The next stop in this lane is ${value(next)}. That isn't too far, so go there.` });
           at = next;
           if (value(at) === goal) break;
         } else {
           l--;
           const down = at.replace(/\d$/, l);
-          steps.push({ at: down, from: at, say: next ? `The next stop would be ${value(next)}. Too far, so drop one lane.` : "The lane ends here, so drop one lane." });
+          steps.push({ at: down, from: at, say: next ? `The next stop would be ${value(next)}, which is too far. Drop down a lane.` : "This lane ends here, so drop down to the next one." });
           at = down;
         }
       }
@@ -653,9 +653,9 @@
       more.disabled = cuts === MOST;
       less.disabled = cuts === 0;
       const side = cuts % 2 ? ["left", "right"] : ["bottom", "top"], wide = Math.round(40075 / 2 ** Math.ceil(cuts / 2));
-      say.say(cuts === 0 ? "The whole world is one cell. Press Cut."
+      say.say(cuts === 0 ? "Right now the whole world is one cell. Press Cut."
         : `Cut ${cuts}: ${name || "your point"} is in the <b>${side[digits.at(-1)]}</b> half, so write ${digits.at(-1)}. The number so far is <b>${parseInt(digits.join(""), 2)}</b>, and the cell is ${wide.toLocaleString("en")} km wide at the equator.`
-          + (cuts === MOST ? " Redis goes on like this until it has 52 digits." : ""));
+          + (cuts === MOST ? " Redis keeps going like this until it has 52 digits." : ""));
     }
     body.append(controls(label("Go to"), ...Object.keys(cities).map((c) => chip(c, () => { [lon, lat] = cities[c]; name = c; draw(); }))), map,
       el("div", { style: "height:18px" }), lane("The number", bits), say, controls(more, less));
@@ -689,9 +689,9 @@
       kids.push(el("span", { class: "circle", style: `left:${(x / COLS) * 100}%;top:${(y / ROWS) * 100}%;width:${((2 * R) / COLS) * 100}%` }));
       field.replaceChildren(...kids);
       const many = (n) => `${n} venue${n === 1 ? "" : "s"}`;
-      say.say(missed ? `<span class="bad">Missed ${many(missed)}.</span> ${missed === 1 ? "It is" : "They are"} inside the circle but in another square, and we did not look there.`
-        : all ? `<span class="good">Found all ${many(found)}.</span> The circle is smaller than a square, so it can never reach past the neighbours.`
-        : `Found ${many(found)}. This time the one square was enough. Move the circle to a border and see.`);
+      say.say(missed ? `<span class="bad">Missed ${many(missed)}.</span> ${missed === 1 ? "It is" : "They are"} inside the circle but in a different square, and we never looked there.`
+        : all ? `<span class="good">Found all ${many(found)}.</span> The circle is smaller than a square, so it can't reach any further than the neighbours.`
+        : `Found ${many(found)}. One square was enough this time. Move the circle onto a border and see what happens.`);
     }
     body.append(controls(label("Search"), choice(["1 square", "9 squares"], (i) => { all = i === 1; draw(); })), field, say);
     draw();
@@ -713,7 +713,7 @@
         c.setAttribute("aria-label", `bit ${i}, now ${on ? 1 : 0}`);
       });
       text.textContent = bytes.map((b) => (b > 31 && b < 127 ? String.fromCharCode(b) : `\\x${b.toString(16).padStart(2, "0")}`)).join("");
-      say.say(`<span class="tag">Bit ${last}</span>${last} divided by 8 is <b>${last >> 3}</b>, rest <b>${last % 8}</b>. So it is in byte ${last >> 3}, at place ${last % 8} from the left. That place is worth ${128 >> last % 8}, and byte ${last >> 3} is now ${bytes[last >> 3]} in all.`);
+      say.say(`<span class="tag">Bit ${last}</span>${last} divided by 8 is <b>${last >> 3}</b>, remainder <b>${last % 8}</b>. So you'll find it in byte ${last >> 3}, at place ${last % 8} from the left, which is worth ${128 >> last % 8}. All of byte ${last >> 3} now adds up to ${bytes[last >> 3]}.`);
     }
     body.append(el("div", { class: "trio" }, byte(0), byte(1), byte(2)), say, el("div", { class: "controls" }, label("GET shows"), text));
     draw();
@@ -750,14 +750,14 @@
     const MOST = 7;
     let size, readers;
     const log = el("div", { class: "cells slot" }), lanes = el("div"), say = readout();
-    const add = btn("Add a sale", () => { size++; draw(`Entry ${size}-0 is at the end of the log. The server tells nobody. Each reader asks when it is ready.`); }, "main");
-    const join = btn("A new reader joins", () => { readers.push({ name: "Fraud check", seen: 0 }); draw("The new reader starts at 0, so it can still read everything from the beginning."); });
+    const add = btn("Add a sale", () => { size++; draw(`Entry ${size}-0 goes on the end of the log. The server doesn't tell anybody. Readers ask when they're ready.`); }, "main");
+    const join = btn("A new reader joins", () => { readers.push({ name: "Fraud check", seen: 0 }); draw("The new reader starts at 0, so it can still read the whole log from the beginning."); });
     const reads = el("span", { class: "controls", style: "margin:0" });
     function read(reader) {
       const news = size - reader.seen, from = reader.seen;
       reader.seen = size;
-      draw(news ? `<span class="tag">XREAD STREAMS sales ${from}-0</span>${reader.name} asked for everything after ${from}-0 and got ${news} ${news === 1 ? "entry" : "entries"}. The log is unchanged.`
-        : `${reader.name} has already seen everything. It could wait for the next entry with BLOCK.`);
+      draw(news ? `<span class="tag">XREAD STREAMS sales ${from}-0</span>${reader.name} asked for everything after ${from}-0 and got ${news} ${news === 1 ? "entry" : "entries"}. The log itself hasn't changed.`
+        : `${reader.name} has already seen everything. If it wanted to wait for the next one, it could use BLOCK.`);
     }
     function draw(text) {
       log.replaceChildren(...Array.from({ length: size }, (_, i) => cell(`${i + 1}-0`, "long wash")));
@@ -768,7 +768,7 @@
       join.hidden = readers.length > 2;
       say.say(text);
     }
-    const reset = () => { size = 2; readers = [{ name: "Emails", seen: 0 }, { name: "Board", seen: 0 }]; draw("Two sales are in the log, and nobody has read them yet."); };
+    const reset = () => { size = 2; readers = [{ name: "Emails", seen: 0 }, { name: "Board", seen: 0 }]; draw("There are two sales in the log, and nobody has read them yet."); };
     body.append(controls(add, reads), lane("The log", log), lanes, say, controls(join, btn("Start again", reset)));
     reset();
   };
@@ -780,18 +780,18 @@
     const low = "The ID specified in XADD is equal or smaller than the target stream top item";
     function answer(text) {
       const bad = (error, why) => ({ error, why });
-      if (text === "*") return { id: [NOW, 0], why: `The clock says ${NOW}, and nothing in this stream has that time yet. So the sequence starts at 0.` };
+      if (text === "*") return { id: [NOW, 0], why: `The clock says ${NOW}, and this stream has nothing with that time yet, so the sequence starts at 0.` };
       const m = text.match(/^(\d{1,15})(?:-(\d{1,15}|\*))?$/);
       if (!m) return bad("Invalid stream ID specified as stream command argument", "An ID is two numbers with a dash between them.");
       const time = +m[1];
       if (m[2] === "*") {
-        if (time < last[0]) return bad(low, `Millisecond ${time} lies before the last entry, so no sequence number can help.`);
-        return time === last[0] ? { id: [time, last[1] + 1], why: `The last entry has the same millisecond, so take its sequence and add one.` } : { id: [time, 0], why: `Millisecond ${time} is new, so the sequence starts at 0.` };
+        if (time < last[0]) return bad(low, `Millisecond ${time} is before the last entry, and no sequence number can fix that.`);
+        return time === last[0] ? { id: [time, last[1] + 1], why: `The last entry is from the same millisecond, so take its sequence and add one.` } : { id: [time, 0], why: `Millisecond ${time} is new, so the sequence starts at 0.` };
       }
       const id = [time, +(m[2] || 0)];
-      if (!id[0] && !id[1]) return bad("The ID specified in XADD must be greater than 0-0", "0-0 means \"before everything\", so no entry may have it.");
-      if (id[0] < last[0] || (id[0] === last[0] && id[1] <= last[1])) return bad(low, `${id.join("-")} is not above 5-2. A reader that is already past that point would never see it.`);
-      return { id, why: "It is above 5-2, so it is accepted as it is. Gaps are allowed." };
+      if (!id[0] && !id[1]) return bad("The ID specified in XADD must be greater than 0-0", "0-0 means \"before everything\", so no entry can have it.");
+      if (id[0] < last[0] || (id[0] === last[0] && id[1] <= last[1])) return bad(low, `${id.join("-")} isn't above 5-2. A reader that's already past that point would never see it.`);
+      return { id, why: "It's above 5-2, so it goes in just like that. Gaps are fine." };
     }
     function draw() {
       const got = field.value.trim() && answer(field.value.trim());
@@ -814,18 +814,18 @@
     wide: { columns: "1fr 1fr 1fr", areas: ["a r b"], gap: "30px 120px" },
     narrow: { columns: "1fr 1fr", areas: ["a b", "r r"], gap: "48px 16px" },
     scripts: [[
-      { say: "One ticket is left. Ana and Bo press Buy in the same second." },
-      { go: [["a", "r", "GET stock"], ["r", "a", "1"]], set: { a: "<small>saw 1 ticket</small>" }, on: ["a"], say: "Ana's request looks first. One ticket is there, so it may sell." },
-      { go: [["b", "r", "GET stock"], ["r", "b", "1"]], set: { b: "<small>saw 1 ticket</small>" }, on: ["b"], say: "Bo's request looks as well, and sees the same ticket." },
-      { go: [["a", "r", "DECR stock"], ["r", "a", "0"]], set: { a: "<small>sold a ticket</small>", r: stock(0) }, on: ["a", "r"], say: "Ana gets the ticket. The stock is now 0." },
-      { go: [["b", "r", "DECR stock"], ["r", "b", "-1"]], set: { b: "<small>sold a ticket</small>", r: stock(-1) }, bad: ["b", "r"], say: '<span class="bad">Sold twice.</span> Bo\'s request acted on something that was no longer true, and nobody told it.' },
+      { say: "There's one ticket left. Ana and Bo press Buy in the same second." },
+      { go: [["a", "r", "GET stock"], ["r", "a", "1"]], set: { a: "<small>saw 1 ticket</small>" }, on: ["a"], say: "Ana's request looks first. There's a ticket, so it decides to sell it." },
+      { go: [["b", "r", "GET stock"], ["r", "b", "1"]], set: { b: "<small>saw 1 ticket</small>" }, on: ["b"], say: "Bo's request looks too, and sees the very same ticket." },
+      { go: [["a", "r", "DECR stock"], ["r", "a", "0"]], set: { a: "<small>sold a ticket</small>", r: stock(0) }, on: ["a", "r"], say: "Ana gets the ticket, and the stock goes down to 0." },
+      { go: [["b", "r", "DECR stock"], ["r", "b", "-1"]], set: { b: "<small>sold a ticket</small>", r: stock(-1) }, bad: ["b", "r"], say: '<span class="bad">Sold twice.</span> What Bo\'s request had read wasn\'t true anymore, and nobody told it.' },
     ], [
-      { say: "The same second, the same ticket. This time both requests watch the key before they look." },
-      { go: [["a", "r", "WATCH stock"], ["a", "r", "GET stock"], ["r", "a", "1"]], set: { a: "<small>saw 1 ticket<br>watching stock</small>" }, on: ["a"], say: "Ana's request says \"tell me if this changes\", and then reads." },
-      { go: [["b", "r", "WATCH stock"], ["b", "r", "GET stock"], ["r", "b", "1"]], set: { b: "<small>saw 1 ticket<br>watching stock</small>" }, on: ["b"], say: "Bo's request does the same. Two clients may watch one key." },
-      { go: [["a", "r", "MULTI, DECR, EXEC"], ["r", "a", "0"]], set: { a: "<small>sold a ticket</small>", r: stock(0), b: "<small>saw 1 ticket<br><b>marked: stock changed</b></small>" }, on: ["a", "r"], say: "Ana's transaction runs. The key changed, so the server puts a mark on everybody else who is watching it." },
-      { go: [["b", "r", "MULTI, DECR, EXEC"], ["r", "b", "(nothing)"]], set: { b: "<small>EXEC did nothing</small>" }, on: ["b"], say: "Bo's EXEC sees the mark and runs nothing. The stock is untouched." },
-      { go: [["b", "r", "GET stock"], ["r", "b", "0"]], set: { b: "<small>shows \"sold out\"</small>" }, on: ["b"], say: '<span class="good">One ticket, one buyer.</span> Bo\'s request starts over, reads 0 and says "sold out".' },
+      { say: "Same second, same ticket. This time both requests watch the key before they look at it." },
+      { go: [["a", "r", "WATCH stock"], ["a", "r", "GET stock"], ["r", "a", "1"]], set: { a: "<small>saw 1 ticket<br>watching stock</small>" }, on: ["a"], say: "Ana's request says \"tell me if this changes\" and then reads it." },
+      { go: [["b", "r", "WATCH stock"], ["b", "r", "GET stock"], ["r", "b", "1"]], set: { b: "<small>saw 1 ticket<br>watching stock</small>" }, on: ["b"], say: "Bo's request does the same. Any number of clients can watch one key." },
+      { go: [["a", "r", "MULTI, DECR, EXEC"], ["r", "a", "0"]], set: { a: "<small>sold a ticket</small>", r: stock(0), b: "<small>saw 1 ticket<br><b>marked: stock changed</b></small>" }, on: ["a", "r"], say: "Ana's transaction runs and changes the key, so the server marks everybody else who was watching it." },
+      { go: [["b", "r", "MULTI, DECR, EXEC"], ["r", "b", "(nothing)"]], set: { b: "<small>EXEC did nothing</small>" }, on: ["b"], say: "Bo's EXEC sees the mark and doesn't run anything. The stock is left alone." },
+      { go: [["b", "r", "GET stock"], ["r", "b", "0"]], set: { b: "<small>shows \"sold out\"</small>" }, on: ["b"], say: '<span class="good">One ticket, one buyer.</span> Bo\'s request starts over, reads 0 and tells Bo it\'s sold out.' },
     ]],
   });
 
@@ -838,7 +838,7 @@
     const people = Object.fromEntries(ids.map((id, i) => [id, { title: `Page ${i + 1}`, onclick: () => {
       if (busy) return;
       on.has(id) ? on.delete(id) : on.add(id);
-      say.say(on.has(id) ? `Page ${i + 1} is listening now. It will hear the next message, but nothing that was sent before.` : `Page ${i + 1} has stopped listening. The server crosses it off.`);
+      say.say(on.has(id) ? `Page ${i + 1} is listening now. It'll get the next message, but none of the earlier ones.` : `Page ${i + 1} has stopped listening, so the server crosses it off the list.`);
       draw();
     } }]));
     const board = stage({ web: { title: "Website" }, s: { title: "Channel: seats" }, ...people },
@@ -855,7 +855,7 @@
       for (const id of to) got[id] = text;
       busy = send.disabled = false;
       draw();
-      say.say(`<span class="tag">PUBLISH seats &quot;${text}&quot;</span>` + (to.length ? `replies <b>${to.length}</b>: that many clients were listening. The server has already forgotten the message.` : "replies <b>0</b>. Nobody was listening, so the message is gone for good."));
+      say.say(`<span class="tag">PUBLISH seats &quot;${text}&quot;</span>` + (to.length ? `replies <b>${to.length}</b>: that's how many clients were listening. The server has already forgotten the message.` : "replies <b>0</b>. Nobody was listening, so that message is gone for good."));
     }, "main");
     function draw() {
       board.set("web", "<small>publishes</small>");
@@ -871,7 +871,7 @@
     }
     body.append(board.node, say, controls(send));
     draw();
-    say.say("Two open pages are listening to the channel. Click a page to let it join or leave.");
+    say.say("Two pages are listening to the channel at the moment. Click a page to let it join or leave.");
   };
 
   /* ---------- chapter 10 ---------- */
@@ -889,22 +889,22 @@
       const now = rule === 0;
       if (now) disk = written;
       draw();
-      say.say(now ? `Write ${written} is on the disk before the client hears OK. That is safe, and slow.` : `Write ${written} is with the operating system, and the client has its OK. It is not on the disk yet.`);
+      say.say(now ? `Write ${written} is on the disk before the client hears OK. That's safe, but slow.` : `Write ${written} has reached the operating system and the client got its OK, but it isn't on the disk yet.`);
       await board.fly("p", "o", `write ${written}`, { ms: 450 });
       if (now) board.fly("o", "d", "fsync", { ms: 450 });
     }, "main");
     const second = btn("One second passes", () => {
-      if (rule === 2) say.say("Nothing happens. With this setting the system decides, and it may take half a minute.");
+      if (rule === 2) say.say("Nothing happens. With this setting it's up to the operating system, and that can take half a minute.");
       else {
         const news = written - disk;
         disk = written;
         draw();
         if (news) board.fly("o", "d", "fsync", { ms: 450 });
-        say.say(news ? "The server calls fsync, and everything so far is on the disk." : "Nothing new to sync.");
+        say.say(news ? "The server calls fsync, and now everything so far is on the disk." : "There's nothing new to sync.");
       }
     });
-    const crash = btn("Crash the program", () => { down = "program"; draw(); say.say(`<span class="good">All ${written} writes survive.</span> The program is gone, but the operating system still has the data and will put it on the disk.`); });
-    const power = btn("Cut the power", () => { down = "power"; draw(); say.say(written === disk ? `<span class="good">All ${written} writes survive.</span> They were on the disk.` : `<span class="bad">${written - disk} of ${written} writes ${written - disk === 1 ? "is" : "are"} lost.</span> Only what was on the disk is still there.`); });
+    const crash = btn("Crash the program", () => { down = "program"; draw(); say.say(`<span class="good">All ${written} writes survive.</span> The program is gone, but the operating system still has the data and will get it onto the disk.`); });
+    const power = btn("Cut the power", () => { down = "power"; draw(); say.say(written === disk ? `<span class="good">All ${written} writes survive.</span> They'd all made it to the disk.` : `<span class="bad">${written - disk} of ${written} writes ${written - disk === 1 ? "is" : "are"} lost.</span> Only what had made it to the disk is still there.`); });
     const again = btn("Start again", reset);
     function draw() {
       board.stop();
@@ -918,7 +918,7 @@
       crash.disabled = power.disabled = !!down || !written;
       requestAnimationFrame(board.draw);
     }
-    function reset() { written = disk = 0; down = ""; draw(); say.say("Press Write a few times. Each write goes from left to right."); }
+    function reset() { written = disk = 0; down = ""; draw(); say.say("Press Write a few times and watch where each write ends up."); }
     body.append(controls(label("appendfsync"), choice(rules, (i) => { rule = i; reset(); }, 1)), board.node, say, controls(write, second, el("span", { class: "gap" }), crash, power, again));
     reset();
   };
@@ -942,9 +942,9 @@
       row.replaceChildren(...spans.map(([command, from]) => el("div", { class: "cells small" }, [...command].map((c, i) =>
         cell(c === " " ? "\u00a0" : c, from + i < good ? "wash" : from + i < at ? "bad" : "ghost dim")))));
       const lost = at - good, half = spans.find(([c, from]) => at > from && at < from + c.length);
-      say.say(at === total ? "Everything was written. Nothing has to be cut."
-        : !lost ? "The log ends exactly after a complete command. Nothing has to be cut."
-        : open ? `<b>Cut ${lost} bytes.</b> The transaction was opened with MULTI, and its EXEC never arrived. None of it may run, not even the complete commands inside it.`
+      say.say(at === total ? "Everything made it into the file, so there's nothing to cut."
+        : !lost ? "The log happens to end right after a complete command, so there's nothing to cut."
+        : open ? `<b>Cut ${lost} bytes.</b> MULTI opened a transaction, but the EXEC never made it into the file. None of it can run, even though some of its commands are complete.`
         : `<b>Cut ${lost} byte${lost === 1 ? "" : "s"}.</b> The last command, ${esc(half ? half[0].slice(0, -1) : "")}, is only half there.`);
     }
     body.append(slider("Power fails after", 0, total, at, (v) => { at = v; draw(); }, (v) => `${v} bytes`), row,
@@ -956,15 +956,15 @@
 
   figures.rdbfile = (body) => {
     const parts = [
-      ["REDIS0011", "The first nine bytes say what this file is, and which version of the format it uses. They spell REDIS0011."],
-      [[0xfe, 0], "FE announces a database, and 00 is its number. Redis can have sixteen. You use only the first."],
-      [[0], "Now a key follows. 00 says that its value will be a string. A list would be 01, a sorted set 05."],
-      [[5], "The length of the key: 5 bytes. It is below 64, so one byte is enough."],
-      ["fruit", "The key itself, exactly 5 bytes. No end mark is needed."],
-      [[4], "The length of the value: 4 bytes."],
-      ["plum", "The value. After it the reader expects the next key, or the end."],
-      [[0xff], "FF means the end."],
-      [[0, 0, 0, 0, 0, 0, 0, 0], "Eight bytes for a checksum. All zeros means there is none, and that is allowed."],
+      ["REDIS0011", "The first nine bytes spell REDIS0011. They say what kind of file this is and which version of the format it uses."],
+      [[0xfe, 0], "FE announces a database, and 00 is its number. Redis has sixteen of them by default, but you only use the first."],
+      [[0], "Next comes a key, and 00 says its value will be a string. For a list it would be 01, and for a sorted set 05."],
+      [[5], "This is the length of the key, 5 bytes. It's below 64, so it fits into one byte."],
+      ["fruit", "Here's the key itself. You already know it's 5 bytes long, so there's no need to mark where it ends."],
+      [[4], "And this is the length of the value, 4 bytes."],
+      ["plum", "That's the value. After this, the reader expects either another key or the end."],
+      [[0xff], "FF means the file is finished."],
+      [[0, 0, 0, 0, 0, 0, 0, 0], "The last eight bytes are for a checksum. All zeros means there isn't one, and that's allowed."],
     ].map(([data, why]) => [typeof data === "string" ? [...data].map((c) => c.charCodeAt(0)) : data, why, typeof data === "string" ? data : ""]);
     let at = 0;
     const say = readout(), groups = parts.map(([data], i) => el("button", { type: "button", class: "part", onclick: () => { at = i; walk.jump(i); } }, data.map((b) => cell(b.toString(16).padStart(2, "0").toUpperCase()))));
@@ -989,9 +989,9 @@
       const bytes = n < 64 ? [n] : n < 16384 ? [0x40 | (n >> 8), n & 255] : [0x80, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255];
       row.replaceChildren(...bytes.map((b, i) => bits(b, i ? 0 : 2, bytes.length === 5 && !i)));
       const text = n.toLocaleString("en");
-      say.say(bytes.length === 1 ? `<b>1 byte.</b> The first two bits are 00: the other six hold the length, here ${text}.`
-        : bytes.length === 2 ? `<b>2 bytes.</b> The first two bits are 01: the other fourteen hold the length, here ${text}.`
-        : `<b>5 bytes.</b> The first two bits are 10: ignore the rest of this byte, the next four bytes hold the length, here ${text}.`);
+      say.say(bytes.length === 1 ? `<b>1 byte.</b> The first two bits are 00, so the length is in the other six. Here it's ${text}.`
+        : bytes.length === 2 ? `<b>2 bytes.</b> The first two bits are 01, so the length is in the other fourteen. Here it's ${text}.`
+        : `<b>5 bytes.</b> The first two bits are 10, so skip the rest of this byte and read the length from the next four. Here it's ${text}.`);
     }
     const slide = slider("Length", 0, 184, 5, (v) => { n = scale(v); draw(); }, (v) => scale(v).toLocaleString("en"));
     body.append(slide, row, say);
@@ -1005,13 +1005,13 @@
     wires: [["r", "m"]],
     wide: { columns: "1fr 1fr", areas: ["r m"], gap: "0 300px" }, narrow: { columns: "1fr", areas: ["r", "m"], gap: "110px" },
     scripts: [[
-      { say: "The replica has just been started. It knows the address of its master and nothing else." },
-      { go: [["r", "m", "PING"], ["m", "r", "PONG"]], on: ["r"], say: "<b>Are you there?</b> A plain PING shows that the connection works and that the other side speaks RESP." },
-      { go: [["r", "m", "REPLCONF listening-port 6380"], ["m", "r", "OK"]], on: ["m"], say: "<b>This is me.</b> The replica says on which port it can be reached itself." },
-      { go: [["r", "m", "REPLCONF capa psync2"], ["m", "r", "OK"]], on: ["m"], say: "<b>This is what I can do.</b> Newer versions can talk to older ones this way." },
-      { go: [["r", "m", "PSYNC ? -1"], ["m", "r", "+FULLRESYNC 8f2c... 0"]], set: { r: "<small>empty, offset 0</small>" }, on: ["r"], say: "<b>Give me everything.</b> The question mark means \"I do not know you yet\", and -1 means \"I have no data\". The master answers with its ID and its offset." },
-      { go: [["m", "r", "snapshot"]], set: { r: "<small>stock = 12<br>offset 0</small>", m: "<small>stock = 12<br>1 replica on the list</small>" }, on: ["r", "m"], say: "<b>Here is the picture.</b> In the same step the master puts the replica on its list, so no write can fall in between." },
-      { go: [["m", "r", "SET stock 11"]], set: { m: "<small>stock = 11<br>1 replica on the list</small>", r: "<small>stock = 11<br>offset 33</small>" }, on: ["r", "m"], say: "<b>And now every change.</b> The replica runs it and does not reply. This goes on until the connection breaks." },
+      { say: "The replica has just started up. All it knows is the address of its master." },
+      { go: [["r", "m", "PING"], ["m", "r", "PONG"]], on: ["r"], say: "<b>Are you there?</b> An ordinary PING is enough to show that the connection works and that the other side speaks RESP." },
+      { go: [["r", "m", "REPLCONF listening-port 6380"], ["m", "r", "OK"]], on: ["m"], say: "<b>This is me.</b> The replica tells the master which port it can be reached on." },
+      { go: [["r", "m", "REPLCONF capa psync2"], ["m", "r", "OK"]], on: ["m"], say: "<b>This is what I can do.</b> This lets newer versions of Redis get along with older ones." },
+      { go: [["r", "m", "PSYNC ? -1"], ["m", "r", "+FULLRESYNC 8f2c... 0"]], set: { r: "<small>empty, offset 0</small>" }, on: ["r"], say: "<b>Give me everything.</b> The question mark means \"I don't know you yet\", and -1 means \"I don't have any data\". The master answers with its ID and its offset." },
+      { go: [["m", "r", "snapshot"]], set: { r: "<small>stock = 12<br>offset 0</small>", m: "<small>stock = 12<br>1 replica on the list</small>" }, on: ["r", "m"], say: "<b>Here is the picture.</b> The master puts the replica on its list in the same step, so no write can slip through in between." },
+      { go: [["m", "r", "SET stock 11"]], set: { m: "<small>stock = 11<br>1 replica on the list</small>", r: "<small>stock = 11<br>offset 33</small>" }, on: ["r", "m"], say: "<b>And now every change.</b> The replica runs each one and doesn't reply. It goes on like this until the connection breaks." },
     ]],
   });
 
@@ -1026,20 +1026,20 @@
     const write = btn("Write", () => {
       master.offset += SIZE;
       const goal = master.offset;
-      say.say(`The client already has its OK. The change is still on its way to the replicas.`);
+      say.say(`The client already has its OK, while the change is still on its way to the replicas.`);
       draw();
       for (const id of ["r1", "r2"]) board.fly("m", id, "SET", { ms: id === "r2" && slow ? 3500 : 600, down: "narrow", always: true }).then(() => { copies[id] = Math.max(copies[id], goal); draw(); });
     }, "main");
     const ask = btn("WAIT 2 1000", async () => {
       waiting = true;
       draw();
-      say.say("The client waits. It wants to hear from two replicas, and gives them one second.");
+      say.say("The client wants to hear from two replicas and gives them one second.");
       const goal = master.offset, end = performance.now() + 1000, count = () => Object.values(copies).filter((c) => c >= goal).length;
       while (count() < 2 && performance.now() < end) await sleep(50);
       const n = count();
       waiting = false;
       draw();
-      say.say(`<span class="tag">WAIT 2 1000</span>` + (n === 2 ? 'replies <b>2</b>. <span class="good">Both replicas have the last write.</span>' : `replies <b>${n}</b>. The second is over, and only ${n} replica${n === 1 ? " has" : "s have"} it. The write itself still stands.`));
+      say.say(`<span class="tag">WAIT 2 1000</span>` + (n === 2 ? 'replies <b>2</b>. <span class="good">Both replicas have the last write.</span>' : `replies <b>${n}</b>. The second is up, and only ${n} replica${n === 1 ? " has" : "s have"} confirmed. The write itself is still there.`));
     });
     function draw() {
       board.set("m", `<div class="big">${master.offset}</div><small>bytes sent</small>`);
@@ -1052,7 +1052,7 @@
     }
     body.append(controls(toggle("Slow line to replica 2", (on) => { slow = on; draw(); })), board.node, say, controls(write, ask));
     draw();
-    say.say("All three have the same number, so the copies are up to date. Press Write.");
+    say.say("All three show the same number, so both copies are up to date. Press Write.");
   };
 
   /* ---------- chapter 13 ---------- */
@@ -1078,7 +1078,7 @@
         const problem = doors[i][1](w, person);
         list[i].className = problem ? "stop" : "pass";
         list[i].lastChild.textContent = problem ? "stopped" : "passes";
-        if (problem) return say.say(`<span class="bad">Stopped at door ${i + 1}.</span> The command never runs, so it cannot do any harm.<small class="err">(error) ${esc(problem)}</small>`);
+        if (problem) return say.say(`<span class="bad">Stopped at door ${i + 1}.</span> The command never gets to run, so it can't do any harm.<small class="err">(error) ${esc(problem)}</small>`);
       }
       say.say(`<span class="good">All doors passed.</span> The command runs${w[0] === "AUTH" ? ", and the password is checked there" : ""}.`);
     }
@@ -1101,34 +1101,34 @@
     wide: { columns: "repeat(4, minmax(0, 1fr))", areas: ["client conn doors command", ". . hub store", ". notes log copy"], gap: "42px 62px" },
     narrow: { columns: "repeat(6, minmax(0, 1fr))", areas: ["client client client conn conn conn", "command command command doors doors doors", "store store store store store store", "hub hub hub hub hub hub", "notes notes log log copy copy"], gap: "34px 14px" },
     scripts: [[
-      { say: "A client wants to store a number for one minute: <b>SET stock 12 EX 60</b>." },
-      { go: [["client", "conn", "SET stock 12 EX 60"]], on: ["conn"], say: "The bytes arrive, perhaps in pieces. They wait in the buffer until a whole command is there. <code>Connection.pump</code>" },
-      { go: [["conn", "doors", "SET ..."]], on: ["doors"], say: "Does the command exist? Is this client logged in? May this server write? Any \"no\" ends the trip here. <code>Server.refuse</code>" },
-      { go: [["doors", "command", "SET ..."]], on: ["command"], say: "The command turns \"60 seconds\" into a clock time, because that means the same tomorrow. <code>set_value</code>" },
-      { go: [["command", "store", "stock = 12"]], on: ["store"], say: "The store keeps the value and its deadline. It is the only door to the data. <code>Store.put</code>" },
-      { go: [["store", "hub", "changed!"]], on: ["hub", "store"], say: "The store rings its bell. Whoever cares about changes hears it from this one place. <code>Server.key_changed</code>" },
-      { go: [["hub", "notes", "stock", { down: true }]], on: ["notes"], say: "Clients that watch this key get a mark. If somebody was waiting for it, they are served next. <code>Server.mark_watchers</code>" },
-      { go: [["hub", "log", "SET ... PXAT", { down: true }], ["hub", "copy", "SET ... PXAT", { down: true }]], on: ["log", "copy"], say: "The change goes into the log and to every replica, with the clock time in it. <code>Server.propagate</code>" },
-      { go: [["conn", "client", "OK"]], on: ["client", "conn"], say: '<span class="good">The client gets its OK.</span> Only now does the next client have a turn. <code>Connection.send</code>' },
+      { say: "A client wants to store a number for one minute, so it sends <b>SET stock 12 EX 60</b>." },
+      { go: [["client", "conn", "SET stock 12 EX 60"]], on: ["conn"], say: "The bytes arrive, maybe in several pieces. They sit in the buffer until there's a whole command. <code>Connection.pump</code>" },
+      { go: [["conn", "doors", "SET ..."]], on: ["doors"], say: "Does the command exist? Is this client logged in? May this server write? If any answer is no, this is as far as it gets. <code>Server.refuse</code>" },
+      { go: [["doors", "command", "SET ..."]], on: ["command"], say: "The command turns \"60 seconds\" into a clock time, which will still make sense tomorrow. <code>set_value</code>" },
+      { go: [["command", "store", "stock = 12"]], on: ["store"], say: "The store keeps the value and its deadline. There's no other way to get at the data. <code>Store.put</code>" },
+      { go: [["store", "hub", "changed!"]], on: ["hub", "store"], say: "The store rings its bell, so everyone who cares about changes hears about it from one place. <code>Server.key_changed</code>" },
+      { go: [["hub", "notes", "stock", { down: true }]], on: ["notes"], say: "Clients that are watching this key get a mark. If somebody was waiting for it, they're served next. <code>Server.mark_watchers</code>" },
+      { go: [["hub", "log", "SET ... PXAT", { down: true }], ["hub", "copy", "SET ... PXAT", { down: true }]], on: ["log", "copy"], say: "The change goes into the log and out to every replica, with the clock time in place of the 60 seconds. <code>Server.propagate</code>" },
+      { go: [["conn", "client", "OK"]], on: ["client", "conn"], say: '<span class="good">The client gets its OK.</span> Now it\'s the next client\'s turn. <code>Connection.send</code>' },
     ]],
   });
 
   figures.story = (body) => {
     const steps = [
-      ["", "One program, one dictionary", "It works well, as long as only this program needs the data.", {}],
-      ["protocol", "Other programs cannot reach it", "Give it a network connection, and a language in which every message says how long it is.", { show: ["client", "conn"] }],
-      ["strings", "Nothing ever goes away", "Give keys a deadline, and check it whenever somebody asks.", { value: "deadlines" }],
-      ["lists", "Workers keep asking \"anything new?\"", "Add lists. A worker that finds nothing leaves a note and is called when something comes.", { value: "lists", note: "who waits", show: ["notes"] }],
-      ["sorted-sets", "The top ten is sorted again and again", "Keep the names in order all the time, and a dictionary beside it to find their scores.", { value: "sorted sets" }],
-      ["geo", "\"Near me\" needs two numbers", "Fold longitude and latitude into one number. The sorted set does the rest.", { value: "places" }],
-      ["bits", "A million names to count visitors", "Give each visitor one bit.", { value: "bits" }],
-      ["streams", "Three programs need the same event", "Keep events in a log that nobody empties. Each reader remembers its own place.", { value: "streams" }],
-      ["transactions", "Two people buy the last ticket", "Run several commands without a gap, and note who has looked at which key.", { note: "who watches" }],
-      ["pubsub", "Pages keep asking for the seat count", "Let the server speak first. Keep a list of who listens to what.", { note: "who listens" }],
-      ["append-log", "Someone pulls the plug", "Write every change into a file, and read it again at the start.", { show: ["log"] }],
-      ["snapshots", "Reading the diary takes forever", "Take a picture of everything as it is now.", { show: ["snap"] }],
-      ["replication", "The whole computer breaks", "Send every change to a second server.", { show: ["copy"] }],
-      ["access", "A stranger sends FLUSHALL", "Put one door before everything, and ask for a password.", { show: ["door"] }],
+      ["", "One program, one dictionary", "This works fine for as long as nobody else needs the data.", {}],
+      ["protocol", "Other programs cannot reach it", "So you give it a network connection, and a language where every message says how long it is.", { show: ["client", "conn"] }],
+      ["strings", "Nothing ever goes away", "Now keys can have a deadline, and you check it whenever somebody asks for one.", { value: "deadlines" }],
+      ["lists", "Workers keep asking \"anything new?\"", "You add lists. A worker that finds nothing leaves a note, and the server gets back to it when something comes in.", { value: "lists", note: "who waits", show: ["notes"] }],
+      ["sorted-sets", "The top ten is sorted again and again", "You keep the names in order all the time, with a dictionary next to them for looking up scores.", { value: "sorted sets" }],
+      ["geo", "\"Near me\" needs two numbers", "You fold longitude and latitude into one number, and the sorted set can do the rest.", { value: "places" }],
+      ["bits", "A million names to count visitors", "Each visitor gets a single bit instead.", { value: "bits" }],
+      ["streams", "Three programs need the same event", "You keep events in a log that nobody empties, and each reader remembers how far it got.", { value: "streams" }],
+      ["transactions", "Two people buy the last ticket", "You run several commands without a gap, and keep track of who has looked at which key.", { note: "who watches" }],
+      ["pubsub", "Pages keep asking for the seat count", "You let the server speak first, and keep a list of who's listening to what.", { note: "who listens" }],
+      ["append-log", "Someone pulls the plug", "You write every change into a file and read it back when the server starts.", { show: ["log"] }],
+      ["snapshots", "Reading the diary takes forever", "You take a picture of everything as it is right now.", { show: ["snap"] }],
+      ["replication", "The whole computer breaks", "So you send every change to a second server as well.", { show: ["copy"] }],
+      ["access", "A stranger sends FLUSHALL", "You put one door in front of everything and ask for a password.", { show: ["door"] }],
     ];
     const board = stage({ client: { title: "Clients" }, conn: { title: "Connection" }, door: { title: "Door" }, store: { title: "Dictionary" }, notes: { title: "Notes about clients" }, log: { title: "Log" }, snap: { title: "Snapshot" }, copy: { title: "Replica" } },
       { columns: "0.8fr 1fr 0.8fr 1.3fr 0.9fr", areas: ["client conn door store log", ". notes notes store snap", ". notes notes store copy"], gap: "26px 44px" },
@@ -1160,24 +1160,24 @@
   figures.quiz = (body) => {
     // [page, question, answers (the first one is right), why]
     const all = [
-      ["protocol", "A client sends one command. How many reads does your server need to get it?", ["One or more. You cannot know", "Exactly one", "One for each word"], "TCP keeps the order of bytes, and it knows nothing about messages. That is why there is a buffer."],
-      ["strings", "A key expired a minute ago, and nobody has asked for it. Where is it?", ["Perhaps still in memory, but nobody can see it", "Certainly deleted", "In a list of expired keys"], "Every access checks the deadline first. The background cleaner frees the memory some time later."],
-      ["lists", "Two workers wait with BLPOP, and one job is pushed. Who gets it?", ["The worker that has waited longest", "Both of them", "Whoever asks again first"], "The notes are kept in order. One item goes to one client, and the other keeps waiting."],
-      ["sorted-sets", "Why does a sorted set also keep a dictionary?", ["To find the score of a name at once", "As a safety copy", "To save memory"], "With the old score from the dictionary, the old pair in the sorted list can be found by halving."],
-      ["geo", "Two venues are ten metres apart. Are their geohash numbers close?", ["Usually, but not at the border of a large square", "Always", "Never"], "That is why a search also reads the neighbouring squares and then measures the real distance."],
-      ["bits", "Who came on Monday and on Tuesday? Which operation tells you?", ["AND", "OR", "XOR"], "AND keeps a 1 only where both days have one."],
-      ["streams", "A reader uses $ in every XREAD call. What goes wrong?", ["It misses entries that arrive between two calls", "It reads everything twice", "Nothing"], "$ means \"after the last entry right now\". Use it once, then continue from the last ID you received."],
-      ["transactions", "The third of five commands in a transaction fails while running. And the other four?", ["They all run and stay done", "They are undone", "Only the first two run"], "Redis has no rollback. The error is one of the five results."],
-      ["pubsub", "A browser connects one second after a message was published. Does it get the message?", ["No, it is gone", "Yes, on connecting", "Yes, if it asks for it"], "Pub/sub stores nothing. If messages must not be lost, use a stream."],
-      ["append-log", "The Redis process crashes, and the computer keeps running. What is lost with everysec?", ["Nothing that was already written to the log", "About one second", "Everything since the last snapshot"], "The operating system still has the data. The one second is the risk when the power fails."],
-      ["snapshots", "Why is a snapshot written to a second file and then renamed?", ["So that a crash never leaves you without a complete file", "Because it is faster", "To keep two versions"], "The rename happens in one step. The name always points to a complete file."],
-      ["replication", "The master says OK. Do the replicas have the write?", ["Not necessarily", "Yes, all of them", "Yes, at least one"], "The master does not wait for them. A client that cares can ask with WAIT."],
-      ["access", "Where should the check for the login be?", ["In one place, before any command", "At the start of every command", "Only in commands that write"], "If it were in every command, one of them would be forgotten sooner or later."],
+      ["protocol", "A client sends one command. How many reads does your server need to get it?", ["One or more, there\'s no way to know", "Exactly one", "One for each word"], "TCP keeps bytes in order but knows nothing about messages, so they can arrive in any number of pieces. That's what the buffer is for."],
+      ["strings", "A key expired a minute ago, and nobody has asked for it. Where is it?", ["Perhaps still in memory, but nobody can see it", "Certainly deleted", "In a list of expired keys"], "The deadline is checked every time somebody uses the key, and the background cleaner frees the memory at some point."],
+      ["lists", "Two workers wait with BLPOP, and one job is pushed. Who gets it?", ["The worker that has waited longest", "Both of them", "Whoever asks again first"], "The server keeps its notes in order. The item goes to the client at the front, and the other one keeps waiting."],
+      ["sorted-sets", "Why does a sorted set also keep a dictionary?", ["To find the score of a name at once", "As a safety copy", "To save memory"], "It also helps when a score changes, because the old score tells you where in the sorted list to look."],
+      ["geo", "Two venues are ten metres apart. Are their geohash numbers close?", ["Usually, but not at the border of a large square", "Always", "Never"], "So a search also reads the neighbouring squares and then measures the real distance."],
+      ["bits", "Who came on Monday and on Tuesday? Which operation tells you?", ["AND", "OR", "XOR"], "AND only keeps a 1 where both days have one."],
+      ["streams", "A reader uses $ in every XREAD call. What goes wrong?", ["It misses entries that arrive between two calls", "It reads everything twice", "Nothing"], "$ means \"after whatever is last right now\". Use it for the first call, then carry on from the last ID you received."],
+      ["transactions", "The third of five commands in a transaction fails while running. And the other four?", ["They all run and stay done", "They are undone", "Only the first two run"], "Redis doesn't roll anything back. The error is simply one of the five results."],
+      ["pubsub", "A browser connects one second after a message was published. Does it get the message?", ["No, it is gone", "Yes, on connecting", "Yes, if it asks for it"], "Pub/sub doesn't store anything. If you can't afford to lose messages, use a stream."],
+      ["append-log", "The Redis process crashes, and the computer keeps running. What is lost with everysec?", ["Nothing that was already written to the log", "About one second", "Everything since the last snapshot"], "The operating system still has the data. You only risk that one second when the power fails."],
+      ["snapshots", "Why is a snapshot written to a second file and then renamed?", ["So that a crash never leaves you without a complete file", "Because it is faster", "To keep two versions"], "A rename happens in one step, so the name always points to a complete file."],
+      ["replication", "The master says OK. Do the replicas have the write?", ["Not necessarily", "Yes, all of them", "Yes, at least one"], "The master doesn't wait for them. A client that cares can ask with WAIT."],
+      ["access", "Where should the check for the login be?", ["In one place, before any command", "At the start of every command", "Only in commands that write"], "If every command had to do its own check, you'd forget one sooner or later."],
     ];
     let right = 0, answered = 0;
     const score = readout();
     const show = () => score.say(answered < all.length ? `<b>${right} right</b> of ${answered} answered. ${all.length - answered} to go.`
-      : `<b>${right} of ${all.length}.</b> ${right === all.length ? "You know how it works. Now draw it from memory." : "Read the chapters behind your wrong answers again, then come back tomorrow."}`);
+      : `<b>${right} of ${all.length}.</b> ${right === all.length ? "You really do know how it works. Now try drawing it from memory." : "Have another look at the chapters you got wrong, and try again tomorrow."}`);
     body.append(...all.map(([page, question, answers, why], n) => {
       const order = answers.map((_, i) => (i + n) % answers.length), result = el("p", { class: "why", hidden: true, role: "status" });
       const options = order.map((k) => el("button", { type: "button", class: "opt", onclick: () => {

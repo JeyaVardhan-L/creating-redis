@@ -29,17 +29,17 @@
 <header class="chapter-head"><span class="num">CHAPTER 12</span><h1>A second server</h1><p class="lede">Keep a copy on another machine that follows every change.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#snapshot-first-then-every-change">Snapshot first, then every change</a></li><li><a href="#how-far-behind-is-it">How far behind is it?</a></li><li><a href="#step-1-the-master-s-side">Step 1: the master’s side</a></li><li><a href="#step-2-the-replica-s-side">Step 2: the replica’s side</a></li><li><a href="#step-3-only-one-clock-decides">Step 3: only one clock decides</a></li><li><a href="#step-4-start-following-and-tell-others-about-it">Step 4: start following, and tell others about it</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>A log protects against a crash, but the site is still down until somebody starts the machine again. And if the disk itself is broken, the log is gone too. Nightowl needs a second server that already has everything.</p>
-<p>The first server is the <em>master</em>: it takes the writes. The second is a <em>replica</em>: it copies them, and clients may read from it.</p>
+<p>The log saves your data from a crash, but Nightowl is still offline until someone gets up and restarts the machine. And if the disk itself dies, the log dies with it. So they’d like a second server that already has everything.</p>
+<p>The first server is the <em>master</em>, and it takes all the writes. The second is a <em>replica</em>. It copies whatever the master does, and clients can read from it.</p>
 <h2 id="snapshot-first-then-every-change">Snapshot first, then every change</h2>
-<p>You already have both parts. The snapshot from chapter 11 gives the new replica everything up to this moment. After that, the replica gets every change, exactly as it goes into the log.</p>
-<figure class="fig" id="handshake"><span class="fig-label">FIG_024</span><div class="fig-body" data-fig="handshake"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>How a replica joins</b> Step through the conversation. The replica speaks first, and the last step never ends.</figcaption></figure>
-<p>There is one danger. A write that happens after the picture is taken, and before the replica is on the list, would be lost. With one thread it is easy to avoid: do both in the same step, and nothing can come between.</p>
-<p>The end of the snapshot and the first changes often arrive in the same read. So the replica uses one buffer for the whole conversation, just like in chapter 1.</p>
+<p>You’ve already built both halves of this. A new replica gets a snapshot, the one from chapter 11, which brings it up to date. After that it gets every change, in exactly the form that goes into the log.</p>
+<figure class="fig" id="handshake"><span class="fig-label">FIG_024</span><div class="fig-body" data-fig="handshake"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>How a replica joins</b> Step through the conversation. The replica speaks first, and the last step goes on forever.</figcaption></figure>
+<p>There’s one spot where you have to be careful. Suppose a write comes in after you’ve taken the picture but before the replica is on your list. The replica would never hear about it. Luckily, with one thread this is easy to prevent: do both in the same step, and there’s no room for anything in between.</p>
+<p>Also, the end of the snapshot and the first few changes often arrive in the same read. So the replica uses a single buffer for the whole conversation, the same way you did in chapter 1.</p>
 <h2 id="how-far-behind-is-it">How far behind is it?</h2>
-<p>Both sides count the bytes of the changes. The master counts what it has sent, the replica counts what it has done. The number is called the <em>offset</em>. If the two are equal, the copy is up to date.</p>
-<figure class="fig" id="offsets"><span class="fig-label">FIG_025</span><div class="fig-body" data-fig="offsets"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Who has my write?</b> Write something and watch the two replicas catch up. Then slow one down, and ask with WAIT how many have the last write.</figcaption></figure>
-<p>The master answers <code>OK</code> as soon as it has the write itself, without waiting for the replicas. That is fast, but if it dies in the next instant, the write may be lost. A client that cares can send <code>WAIT</code>, which asks “how many copies have this?” and waits a while for the answer.</p>
+<p>Both sides count the bytes of the changes. The master counts what it has sent, and the replica counts what it has carried out. That count is called the <em>offset</em>, and when the two match, the copy is up to date.</p>
+<figure class="fig" id="offsets"><span class="fig-label">FIG_025</span><div class="fig-body" data-fig="offsets"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Who has my write?</b> Write something and watch the two replicas catch up. Then slow one of them down and use WAIT to ask how many have the last write.</figcaption></figure>
+<p>The master says <code>OK</code> as soon as it has the write itself, without waiting for its replicas. That keeps it fast, but if it dies a moment later, the write might be lost. A client that cares can send <code>WAIT</code>, which asks how many replicas have the write and gives them a little time to confirm it.</p>
 <h2 id="step-1-the-master-s-side"><span class="step">Step 1</span>The master’s side</h2>
 <div class="excerpt"><header><span><b>replication.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="replication.py: New file"><code data-code><span class="tk-s">"""Copies on other machines."""</span>
 <span class="tk-k">import</span> asyncio
@@ -103,9 +103,9 @@ NOT_IN_MULTI = {<span class="tk-s">"PSYNC"</span>, <span class="tk-s">"REPLCONF"
     <span class="tk-k">return</span> Wait([ACKS], <span class="tk-k">lambda</span>: count() <span class="tk-k">if</span> count() &gt;= wanted <span class="tk-k">else</span> <span class="tk-k">None</span>,
                 milliseconds / 1000, count)
 </code></pre></div>
-<p><code>WAIT</code> uses the same <code>Wait</code> as <code>BLPOP</code>. The key it waits for is an object that no client can name, and each <code>ACK</code> from a replica touches it.</p>
-<p>The picture is sent with its length in front, like a value, but without <code>\r\n</code> at the end. That is a quirk of the format.</p>
-<p>In the server, <code>propagate</code> gets one more listener:</p>
+<p><code>WAIT</code> uses the same <code>Wait</code> as <code>BLPOP</code>. The key it waits for is a private object that no client could ever name, and every <code>ACK</code> from a replica touches it.</p>
+<p>The picture goes out with its length in front, like any other value, except that there’s no <code>\r\n</code> at the end. That’s just how Redis does it, and it’s easy to trip over.</p>
+<p>In the server, <code>propagate</code> now has someone else to tell:</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.__init__"><span class="ctx">class Server:
     def __init__(self, options):
         ...
@@ -149,8 +149,8 @@ NOT_IN_MULTI = {<span class="tk-s">"PSYNC"</span>, <span class="tk-s">"REPLCONF"
 <span class="tk-k">import</span> replication
 </code></pre></div>
 <h2 id="step-2-the-replica-s-side"><span class="step">Step 2</span>The replica’s side</h2>
-<p>The replica goes through three phases. In each one, the buffer means something else:</p>
-<ol><li><strong>Greeting.</strong> Send a line, read the answer, send the next line.</li><li><strong>Picture.</strong> Wait until all the announced bytes are there, then load them.</li><li><strong>Following.</strong> Take a command, run it, and send no reply.</li></ol>
+<p>The replica goes through three phases, and the bytes in its buffer mean something different in each:</p>
+<ol><li>While it’s greeting the master, it sends a line, reads the answer and sends the next line.</li><li>Then it waits until every announced byte of the picture has arrived, and loads it.</li><li>From then on it follows: it takes a command, runs it and doesn’t reply.</li></ol>
 <p>Each phase is a function that returns <code>False</code> when it needs more bytes.</p>
 <div class="excerpt"><header><span><b>replication.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="replication.py: Add to the end"><code data-code><span class="tk-k">class</span> MasterLink(asyncio.Protocol):
     <span class="tk-s">"""The replica's end of the connection."""</span>
@@ -252,11 +252,11 @@ NOT_IN_MULTI = {<span class="tk-s">"PSYNC"</span>, <span class="tk-s">"REPLCONF"
             <span class="tk-k">pass</span>
         <span class="tk-k">await</span> asyncio.sleep(1)
 </code></pre></div>
-<p>The offset goes up by <code>size</code>, the number of bytes the parser really used. Never work it out again from the words.</p>
-<div class="trap"><p><strong>Trap.</strong> The answer to <code>GETACK</code> leaves out the bytes of that <code>GETACK</code> itself. Add them after you have answered.</p></div>
-<p>When the link breaks, the replica keeps its old data until the new picture is there. Old answers are better than none.</p>
+<p>The offset goes up by <code>size</code>, which is the number of bytes the parser really used. Don’t try to work it out again from the words, because the same command can be written in more than one way.</p>
+<div class="trap"><p><strong>Trap.</strong> When you answer <code>GETACK</code>, the offset you send must not include the bytes of that <code>GETACK</code> itself. Add those after you’ve answered.</p></div>
+<p>If the link breaks, the replica holds on to its old data until the new picture arrives. An answer that’s a few seconds old is usually better than no answer.</p>
 <h2 id="step-3-only-one-clock-decides"><span class="step">Step 3</span>Only one clock decides</h2>
-<p>Two computers never agree exactly on the time. If each removed expired keys by itself, they would drift apart. So the master decides, and its <code>DEL</code> arrives like any other change. Until then the replica hides an expired key from its readers but keeps it.</p>
+<p>No two computers agree exactly on what time it is. If each server removed expired keys on its own, the copies would slowly drift apart. So only the master decides, and its <code>DEL</code> arrives at the replica like any other change. In the meantime, the replica hides an expired key from its readers but doesn’t delete it.</p>
 <div class="excerpt"><header><span><b>store.py</b> <span class="do">Add to the function Store.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="store.py: Add to the function Store.__init__"><span class="ctx">class Store:
     def __init__(self, on_change, on_expire):
         ...
@@ -295,7 +295,7 @@ NOT_IN_MULTI = {<span class="tk-s">"PSYNC"</span>, <span class="tk-s">"REPLCONF"
                 replication.follow(self, Session)))
         <span class="tk-k">await</span> listener.serve_forever()
 </code></pre></div>
-<p><code>INFO replication</code> is how people and tools look at the state of a server:</p>
+<p>When people or monitoring tools want to know how a server is doing, they use <code>INFO replication</code>:</p>
 <div class="excerpt"><header><span><b>replication.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="replication.py: Add to the end"><code data-code>@command(<span class="tk-s">"INFO"</span>, 0, MANY)
 <span class="tk-k">def</span> info(server, session, *sections):
     lines = [<span class="tk-s">"# Replication"</span>,
@@ -315,7 +315,7 @@ NOT_IN_MULTI = {<span class="tk-s">"PSYNC"</span>, <span class="tk-s">"REPLCONF"
     ...
 </span><code data-code>    parser.add_argument(<span class="tk-s">"--replicaof"</span>, metavar=<span class="tk-s">'"HOST PORT"'</span>)
 </code></pre></div>
-<p>One combination is left out. A replica with its own append-only file would have to start that file again after each picture. Refuse it, so that nobody relies on it:</p>
+<p>I’ve left one combination out. If a replica also kept its own append-only file, it would have to start that file over every time it got a new picture. It’s safer to refuse this than to have somebody rely on it:</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.load</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.load"><code data-code>    <span class="tk-k">def</span> load(self):
         <span class="tk-s">"""Fill the store from disk."""</span>
         <span class="tk-k">if</span> self.master <span class="tk-k">and</span> self.options.appendonly == <span class="tk-s">"yes"</span>:
@@ -336,7 +336,7 @@ NOT_IN_MULTI = {<span class="tk-s">"PSYNC"</span>, <span class="tk-s">"REPLCONF"
 </code></pre></div>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python workspace/main.py --port 6380 --replicaof "127.0.0.1 6379"
 </code></pre></div>
-<p>Write to the first and read from the second:</p>
+<p>Now write to the first and read from the second:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
 6379&gt; SET stock 12
 OK
@@ -351,18 +351,18 @@ OK
 </code></pre></div>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 12
 </code></pre></div>
-<p>The checker plays each side of the conversation by hand, and then runs a real pair.</p>
+<p>The checker plays each side of the conversation by hand, and then runs a real pair of servers.</p>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">The master replied OK and then died. Can the write be lost, although there is a replica?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Yes. The master does not wait for its replicas before it replies. If it dies before the change has been sent, the replica never sees it. <code>WAIT</code> makes the gap smaller, because the client learns how many replicas have the write. It does not undo the write if the answer is zero.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">The master replied OK and then died. Can the write be lost, although there is a replica?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Yes. The master doesn’t wait for its replicas before it replies, so if it dies before the change has gone out, the replica never sees it. <code>WAIT</code> makes that less likely to catch you out, because the client finds out how many replicas have the write. It doesn’t undo the write if the answer is zero, though.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
 <details><summary>WAIT 1 1000 returned 0. Was the write undone?</summary>
-<p>No. The master has it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time.</p>
+<p>No. The master has it, and it’ll still reach the replicas. The answer only means that none of them had confirmed it in time.</p>
 </details>
 <details><summary>In real Redis, whose writes does WAIT look at?</summary>
-<p>Only those of the client that sent it. Yours waits for the last write of anybody. That is a little stricter and much simpler.</p>
+<p>Only the ones from the client that sent it. Yours waits for the last write from anybody, which is a little stricter and a lot simpler.</p>
 </details>
-<details><summary>The network breaks for a second. What does the replica do?</summary>
-<p>It connects again and gets a whole new picture. Real Redis keeps the last part of the changes in memory, so a replica that returns quickly can go on from its offset. Adding that is a good exercise.</p>
+<details><summary>The network drops out for a second. What does the replica do?</summary>
+<p>It connects again and gets a complete new picture. Real Redis keeps the most recent changes in memory, so a replica that comes back quickly can carry on from its offset. That’s a good exercise if you want one.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 12</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="12_replication" hidden>Mark as done</button></div>
 </div>

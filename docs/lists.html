@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>3. Wait for work · Build Redis</title>
-<meta name="description" content="Add a queue, and let a client sleep until there is something in it.">
+<meta name="description" content="Add a queue, and let a client sleep until there’s something in it.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/lists.html">
 <meta property="og:title" content="3. Wait for work · Build Redis">
-<meta property="og:description" content="Add a queue, and let a client sleep until there is something in it.">
+<meta property="og:description" content="Add a queue, and let a client sleep until there’s something in it.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/lists.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,22 +26,22 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">03 &middot; Wait for work</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 03</span><h1>Wait for work</h1><p class="lede">Add a queue, and let a client sleep until there is something in it.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 03</span><h1>Wait for work</h1><p class="lede">Add a queue, and let a client sleep until there’s something in it.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#positions-from-both-sides">Positions, from both sides</a></li><li><a href="#waiting-without-stopping">Waiting without stopping</a></li><li><a href="#step-1-ranges-written-once">Step 1: ranges, written once</a></li><li><a href="#step-2-values-that-change-in-place">Step 2: values that change in place</a></li><li><a href="#step-3-push-pop-and-look">Step 3: push, pop and look</a></li><li><a href="#step-4-a-reply-that-says-not-yet">Step 4: a reply that says “not yet”</a></li><li><a href="#step-5-keep-the-notes">Step 5: keep the notes</a></li><li><a href="#step-6-serve-them-after-a-push">Step 6: serve them after a push</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>After each sale Nightowl sends a ticket by email. That takes a second or two, too long for a web page. So the web server only writes down the job, and a separate program, the <em>worker</em>, picks jobs up and sends the emails.</p>
-<p>A Redis list is made for this. The web server pushes at one end, and the worker pops from the other.</p>
+<p>After each sale, Nightowl emails the ticket. Sending an email takes a second or two, which is far too long to keep someone staring at a web page. So the web server just writes down “send this ticket” and gets on with things. A separate program, the <em>worker</em>, picks up those notes and does the sending.</p>
+<p>A Redis list is a good place for the notes. The web server pushes onto one end and the worker pops from the other.</p>
 <h2 id="positions-from-both-sides">Positions, from both sides</h2>
-<p>An ordinary array is slow at the front: when the first item leaves, all the others move up one place. Python’s <code>deque</code> is built to be fast at both ends, so use that.</p>
-<p>Clients read a list by position. Counting starts at 0, and negative numbers count from the end. Both ends of a range are included.</p>
-<figure class="fig" id="positions"><span class="fig-label">FIG_007</span><div class="fig-body" data-fig="positions"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Positions in a list</b> Push and pop at both ends, then move start and stop. The blue items are what LRANGE returns.</figcaption></figure>
+<p>Ordinary arrays are slow at the front, because when the first item leaves, everything behind it has to move up one place. Python has a type called <code>deque</code> that’s quick at both ends, so we’ll use that.</p>
+<p>Clients read a list by position. Counting starts at 0, negative numbers count back from the end, and both ends of a range are included.</p>
+<figure class="fig" id="positions"><span class="fig-label">FIG_007</span><div class="fig-body" data-fig="positions"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Positions in a list</b> Push and pop at both ends, then move start and stop. The blue items are what LRANGE gives back.</figcaption></figure>
 <h2 id="waiting-without-stopping">Waiting without stopping</h2>
-<p>Now the worker. With <code>LPOP</code> it would have to ask “anything yet?” again and again. <code>BLPOP</code> lets it ask once and get its answer when an item arrives.</p>
-<p>The client waits, and the server must not. There is only one thread, so a command that sleeps would freeze everybody. The trick is that a waiting client is only a note: “worker A wants something from <code>mail</code>”. The command ends without a reply, the server carries on, and the next push looks at the notes.</p>
-<figure class="fig" id="blocked"><span class="fig-label">FIG_008</span><div class="fig-body" data-fig="blocked"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Clients that wait</b> Let two workers wait, then push a job. Who gets it? Try pushing three at once, or let a worker leave while it waits.</figcaption></figure>
-<p>The one that has waited longest goes first. And when a client disconnects, its note has to go, or the next job would be handed to nobody and lost.</p>
+<p>Back to the worker. If all it had was <code>LPOP</code>, it would have to keep asking “anything yet? anything yet?” all day. With <code>BLPOP</code> it asks once, and the answer comes when there’s something to give it.</p>
+<p>The awkward part is that the client is allowed to wait and your server isn’t. You have one thread, so a command that sleeps would freeze everybody. The way out is to treat a waiting client as nothing more than a note that says “worker A wants something from <code>mail</code>”. The command finishes without replying, the server carries on, and the next push reads the notes.</p>
+<figure class="fig" id="blocked"><span class="fig-label">FIG_008</span><div class="fig-body" data-fig="blocked"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Clients that wait</b> Let both workers wait, then push a job and see who gets it. Try pushing three at once, or have a worker leave while it’s waiting.</figcaption></figure>
+<p>Whoever has waited longest goes first. And when a client disconnects, its note has to be thrown away, or the next job gets handed to someone who isn’t there anymore.</p>
 <h2 id="step-1-ranges-written-once"><span class="step">Step 1</span>Ranges, written once</h2>
-<p>Sorted sets and bit counts use the same positions, so give this its own function. Python’s slices leave the end out and Redis includes it, which is where the <code>+ 1</code> comes from.</p>
+<p>Sorted sets and bit counts are going to need the same positions later, so give this its own function. The <code>+ 1</code> is there because Redis includes the end of a range and Python’s slices don’t.</p>
 <div class="excerpt"><header><span><b>values.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="values.py: Add to the end"><code data-code><span class="tk-k">def</span> positions(start, stop, size):
     <span class="tk-s">"""Turn Redis's start and stop into a Python slice."""</span>
     <span class="tk-k">if</span> start &lt; 0:
@@ -72,7 +72,7 @@ letters = <span class="tk-s">"abcde"</span>
     <span class="tk-k">assert</span> letters[low:high] == expected
 </code></pre></div>
 <h2 id="step-2-values-that-change-in-place"><span class="step">Step 2</span>Values that change in place</h2>
-<p>A string is replaced as a whole. A list stays where it is and changes inside, so the store needs two more methods. A list that becomes empty stops existing.</p>
+<p>When you change a string, you replace the whole thing. A list stays put and changes on the inside, so the store needs two more methods. There’s also a small rule to follow: once a list is empty, its key stops existing.</p>
 <div class="excerpt"><header><span><b>store.py</b> <span class="do">Add to the class Store</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="store.py: Add to the class Store"><span class="ctx">class Store:
     ...
 </span><code data-code>    <span class="tk-k">def</span> get_or_create(self, key, kind):
@@ -159,7 +159,7 @@ KINDS[deque] = <span class="tk-s">"list"</span>
     <span class="tk-k">return</span> pop(server, key, count, left=<span class="tk-k">False</span>)
 </code></pre></div>
 <h2 id="step-4-a-reply-that-says-not-yet"><span class="step">Step 4</span>A reply that says “not yet”</h2>
-<p>A command that cannot answer returns a <code>Wait</code> instead of a value. It says which keys matter, how to try again, how long to wait and what to answer when time runs out.</p>
+<p>When a command can’t answer yet, it returns a <code>Wait</code> in place of a value. The <code>Wait</code> says which keys to keep an eye on, how to try again, how long to wait, and what to answer if the time runs out.</p>
 <div class="excerpt"><header><span><b>waiting.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="waiting.py: New file"><code data-code><span class="tk-s">"""What a command returns when it has nothing to give yet."""</span>
 
 
@@ -170,7 +170,7 @@ KINDS[deque] = <span class="tk-s">"list"</span>
         self.seconds = seconds      <span class="tk-c"># 0 waits forever</span>
         self.give_up = give_up      <span class="tk-c"># makes the answer when time runs out</span>
 </code></pre></div>
-<p>With that, <code>BLPOP</code> is short. It tries once. If that fails, it hands the same <code>attempt</code> to the server for later.</p>
+<p>With that in place, <code>BLPOP</code> is short. It tries once, and if there’s nothing there, it hands the same <code>attempt</code> to the server to try again later.</p>
 <div class="excerpt"><header><span><b>lists.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="lists.py: Add to the imports"><code data-code><span class="tk-k">from</span> waiting <span class="tk-k">import</span> Wait
 </code></pre></div>
 <div class="excerpt"><header><span><b>lists.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="lists.py: Add to the end"><code data-code><span class="tk-k">def</span> blocking_pop(server, words, left):
@@ -203,7 +203,7 @@ KINDS[deque] = <span class="tk-s">"list"</span>
     <span class="tk-k">return</span> blocking_pop(server, words, left=<span class="tk-k">False</span>)
 </code></pre></div>
 <h2 id="step-5-keep-the-notes"><span class="step">Step 5</span>Keep the notes</h2>
-<p>The connection learns to wait. While it does, <code>pump</code> stops, so commands behind the blocked one stay in the buffer and replies keep their order.</p>
+<p>Now the connection has to learn how to wait. While it’s waiting, <code>pump</code> stops, which means that any commands behind the blocked one stay in the buffer and the replies still come out in the right order.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the imports"><code data-code><span class="tk-k">from</span> waiting <span class="tk-k">import</span> Wait
 </code></pre></div>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Connection.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Connection.__init__"><span class="ctx">class Connection(asyncio.Protocol):
@@ -256,9 +256,9 @@ KINDS[deque] = <span class="tk-s">"list"</span>
         <span class="tk-k">if</span> self.wait:
             self.stop_waiting()
 </code></pre></div>
-<p>There are three ways out of a wait: an item came, time ran out, or the client left. All three go through <code>stop_waiting</code>, so none of them can leave a note behind.</p>
+<p>A wait can end because an item arrived, because the time ran out, or because the client left. All of these go through <code>stop_waiting</code>, so you can’t end up with a note that nobody cleaned up.</p>
 <h2 id="step-6-serve-them-after-a-push"><span class="step">Step 6</span>Serve them after a push</h2>
-<p>The doorbell from chapter 2 gets its first listener. When a key changes and somebody waits for it, remember the key. After the command is done, go through the notes.</p>
+<p>Remember the doorbell from chapter 2? This is its first listener. When a key changes and somebody’s waiting for it, write the key down. Once the command is finished, go through the notes.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.__init__"><span class="ctx">class Server:
     def __init__(self, options):
         ...
@@ -298,30 +298,30 @@ KINDS[deque] = <span class="tk-s">"list"</span>
 <div class="excerpt"><header><span><b>main.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Add to the imports"><code data-code><span class="tk-k">import</span> lists
 </code></pre></div>
 <h2 id="see-it-work">See it work</h2>
-<p>You need three terminals: your server, and two of these. In the first, let the worker wait:</p>
+<p>You’ll want three terminals for this: your server and two clients. In the first client, let the worker wait:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
 6379&gt; BLPOP mail 0
 </code></pre></div>
-<p>Nothing comes back, and that is right. In the second:</p>
+<p>Nothing comes back, which is exactly what should happen. Now in the second one:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
 6379&gt; RPUSH mail "ticket for Ana"
 (number) 1
 </code></pre></div>
-<p>The first terminal wakes up at that moment with <code>mail</code> and the job.</p>
+<p>The moment you press Enter, the first terminal wakes up with <code>mail</code> and the job.</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 3
 </code></pre></div>
-<div class="trap"><p><strong>Trap.</strong> The push replies 1, although the list is empty a moment later. The length is measured after the push and before anything is handed out.</p></div>
+<div class="trap"><p><strong>Trap.</strong> The push answers 1, even though the list is empty again a moment later. That’s correct. The length is taken right after the push, before anything is handed out.</p></div>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How can one thread keep a thousand clients waiting?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">A waiting client uses no thread and no processor time. It is an entry in a table: this connection wants something from this key. The command returns without replying, and the event loop goes on. When a push changes the key, the server looks in the table, takes the client that has waited longest and sends the reply it was owed.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How can one thread keep a thousand clients waiting?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">A waiting client doesn’t use a thread or any processor time. It’s an entry in a table that says which connection wants something from which key. The blocking command returns without replying, and the event loop carries on. When a push changes that key, the server looks in the table, picks the client that has waited longest and sends it the reply it was owed.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
-<details><summary>A client sends BLPOP and then GET without waiting. When is GET answered?</summary>
-<p>After <code>BLPOP</code> is. Replies carry no labels, so a client can only match them to its commands by order.</p>
+<details><summary>A client sends BLPOP and then GET without waiting. When does GET get its answer?</summary>
+<p>After <code>BLPOP</code> does. Replies don’t carry any labels, so the only way a client can match them to its commands is by order.</p>
 </details>
-<details><summary>Three workers wait, and one item arrives. What do the other two see?</summary>
-<p>Nothing. They stay in the table and keep waiting.</p>
+<details><summary>Three workers are waiting and one item arrives. What do the other two see?</summary>
+<p>Nothing at all. They stay in the table and keep waiting.</p>
 </details>
-<details><summary>The worker crashes after popping a job. What happens to the job?</summary>
-<p>It is gone. Redis has <code>BLMOVE</code>, which pops an item and puts it in a second list in the same step, so a crashed worker’s jobs can be found again. Adding it is a good exercise.</p>
+<details><summary>The worker crashes right after popping a job. What happens to the job?</summary>
+<p>It’s gone. Redis has a command for this, <code>BLMOVE</code>, which pops an item and puts it into a second list in the same step. If the worker crashes, you can find its jobs in that second list. It makes a good exercise once you’ve finished this chapter.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 3</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="03_lists" hidden>Mark as done</button></div>
 </div>

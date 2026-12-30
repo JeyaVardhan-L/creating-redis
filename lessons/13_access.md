@@ -1,28 +1,28 @@
 # 13. Who are you?
 
-Ask clients for a password before doing what they say.
+Ask clients for a password before you do what they say.
 
-Your server does whatever it is told, by anybody who can reach it. One day someone finds Nightowl's port and sends `FLUSHALL`. It is a single word, and everything is gone.
+Your server will do anything, for anyone who can reach it. One day a stranger finds Nightowl's port and sends `FLUSHALL`. That's one word, and all your data is gone.
 
-This chapter adds users and passwords. The code is short, because the hard part is already done: every command passes through one place.
+In this chapter you'll add users and passwords. There isn't much code to write, because you already did the hard part: every command goes through one place.
 
 ## One door, before everything else
 
-You could check the password inside each command. With sixty commands, one of them would be forgotten, and one is enough. So the check stands at the entrance, in the list from chapter 9.
+You could check for a login inside every command. But with sixty commands, you'd forget one eventually, and a stranger only needs one. So put the check at the entrance, in the list you made in chapter 9.
 
-[Figure: The way in](https://jeyavardhan-l.github.io/creating-redis/access.html#doors) Choose who is asking and what they send. Watch which door stops them, and read the error they get.
+[Figure: The way in](https://jeyavardhan-l.github.io/creating-redis/access.html#doors) Choose who's asking and what they send. You'll see which door stops them and what error they get.
 
-Each connection has a user, or none yet. New connections become the user `default`. As long as that user needs no password, everybody is in, and that is how Redis starts.
+Every connection has a user, or no user yet. New connections start out as the user `default`, and as long as that user doesn't need a password, everyone's in. That's how Redis behaves when you first install it.
 
 ## Never keep the password
 
-If someone copies your server's memory or its settings, they should not find any passwords there. So store a *hash*, a number that is calculated from the password and cannot be turned back. When somebody logs in, calculate the hash of what they sent and compare.
+If someone gets hold of your server's memory or its settings, they shouldn't find any passwords in there. So store a *hash*, which is a number you can calculate from a password but can't turn back into one. When somebody logs in, hash whatever they sent and compare the two.
 
-Redis uses SHA-256 for this. It is fast, and for passwords that is a weakness: whoever gets the hash can try billions of guesses a second. A website should use a slow function made for the job, such as Argon2 or scrypt. Redis checks passwords on its only thread, where a slow function would stop everybody, and so its manual recommends long random passwords.
+Redis uses SHA-256 for this, which is fast. For passwords that's a bad thing, since anyone who steals the hash can try billions of guesses a second. A website should use a function that's slow on purpose, such as Argon2 or scrypt. Redis can't really do that, because it checks passwords on its only thread, and a slow function would hold up everybody. So its manual tells you to use long, random passwords.
 
 ## Step 1: users and rules
 
-A user is described by rules, small words that each change one thing:
+You describe a user with rules, little words that each change one thing:
 
 | Rule | Effect |
 |---|---|
@@ -32,7 +32,7 @@ A user is described by rules, small words that each change one thing:
 | `nopass` | Any password works |
 | `resetpass` | Forget all passwords |
 
-A user can have several passwords. That lets you hand out a new one before you take away the old one.
+A user can have more than one password. It's useful when you want to change one, because you can hand out the new password before you take the old one away.
 
 ```python new access.py
 """Users, passwords, and the check at the door."""
@@ -77,9 +77,9 @@ class User:
         return self.enabled and (self.nopass or any(matches))
 ```
 
-> **Trap.** Adding a password must also switch `nopass` off. Otherwise the new password protects nothing, and whoever set it believes that it does.
+> **Trap.** Adding a password also has to switch `nopass` off. If it doesn't, the new password protects nothing, and whoever set it goes home thinking the server is safe.
 
-`hmac.compare_digest` always takes the same time. An ordinary comparison stops at the first difference, and how long it took could tell an attacker how close a guess was.
+The comparison uses `hmac.compare_digest` because it always takes the same amount of time. An ordinary `==` stops at the first difference, and by timing it carefully, an attacker could learn how close a guess was.
 
 ```python try
 from access import User
@@ -93,7 +93,7 @@ assert maya.accepts(b"one") and not maya.accepts(b"two")
 
 ## Step 2: log in
 
-"No such user" and "wrong password" get the same answer. Otherwise a stranger could find out which names exist.
+"No such user" and "wrong password" get the same answer. If they didn't, a stranger could use the difference to find out which names exist.
 
 ```python add access.py
 def first_users(password):
@@ -125,11 +125,11 @@ def must_log_in(server, session, name, command):
 CHECKS.insert(0, must_log_in)       # before all the other doors
 ```
 
-`insert(0, ...)` puts this check in front of the others. A stranger should not even learn whether this server is a replica.
+`insert(0, ...)` puts this check ahead of the others. Someone who hasn't logged in shouldn't even be able to find out whether this server is a replica.
 
 ## Step 3: manage users
 
-`ACL SETUSER` gets several rules at once, and one of them may be wrong. Apply them to a copy, and store the copy only if all of them worked. It is the rule from chapter 4 again: check first, then change.
+`ACL SETUSER` can get several rules at once, and one of them might be wrong. So apply them to a copy, and only keep the copy if every rule worked. It's the same habit as in chapter 4, where you checked everything before you changed anything.
 
 ```python add access.py
 @command("ACL", 1, MANY)
@@ -165,7 +165,7 @@ def acl(server, session, action, *words):
         self.users = access.first_users(options.requirepass)
 ```
 
-A new connection is let in as `default` if that user needs no password:
+If the user `default` doesn't need a password, a new connection is logged in as `default` right away:
 
 ```python extend server.py Connection.__init__
         if server.users[b"default"].accepts(b""):
@@ -202,29 +202,29 @@ OK
 python check.py 13
 ```
 
-If all thirteen lines say `pass`, you have built a server that speaks the language of Redis and survives a crash. You know every line of it, and why it is there.
+If you see thirteen lines that say `pass`, you're done. You've built a server that speaks the language of Redis and survives a crash, and you know why every part of it is there. Go and show it to somebody.
 
-> **Trap.** Passwords travel as plain text. Anyone on the network path can read them. Your server listens on `127.0.0.1`, where only programs on the same computer can reach it. Keep it that way.
+> **Trap.** Passwords are sent as plain text, so anyone who can listen in on the network can read them. Your server only listens on `127.0.0.1`, where nothing but the programs on your own computer can reach it. Keep it that way.
 
 ## Say it out loud
 
 **In:** Why does Redis check passwords with a fast hash, when everyone says to use a slow one?
 
-**Out:** Because the check happens on the thread that serves everybody. A function that takes 100 milliseconds would stop all clients for that time at each login, and a stranger could use that to block the server. The price is that a stolen hash can be attacked quickly, so the password has to be long and random.
+**Out:** Because the check runs on the same thread that serves everybody. If it took 100 milliseconds, all clients would be stuck for that long at every login, and a stranger could block the server just by trying to log in over and over. The price is that a stolen hash can be attacked quickly, so the password has to be long and random.
 
 ## Test yourself
 
 <details><summary>You set a password. Do clients that are already connected have to log in?</summary>
 
-No. They keep the user they had. To force them out you would have to close their connections.
+No, they keep the user they had. To get rid of them, you'd have to close their connections.
 </details>
 
 <details><summary>Someone steals the hashes. Can they log in with them?</summary>
 
-Not directly. The server hashes whatever is sent, so sending a hash does not match. They can guess passwords on their own computer until one gives the same hash.
+Not directly. The server hashes whatever it's sent, so a hash of a hash won't match. What they can do is guess passwords on their own computer until one of them gives the same hash.
 </details>
 
 <details><summary>A replica follows a master that has a password. What happens?</summary>
 
-Its `PING` is answered with `NOAUTH`, and it reports that it lost the master. Real Redis has the option `masterauth` for this. With the greeting list from chapter 12, it is one more line. Try it.
+Its `PING` gets the answer `NOAUTH`, and it reports that it lost the master. Real Redis has an option for this, `masterauth`. With the list of greetings from chapter 12, it's only one more line, so give it a try.
 </details>

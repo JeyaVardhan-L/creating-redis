@@ -2,7 +2,7 @@
 
 What each command does, and which chapter builds it.
 
-Square brackets mark optional parts, and `...` means that the part before it can repeat. A few commands exist only in the finished server in `reference/`. They are marked "extra".
+Anything in square brackets is optional, and `...` means you can repeat the part before it. The ones marked "extra" only exist in the finished server in `reference/`.
 
 ## Connection
 

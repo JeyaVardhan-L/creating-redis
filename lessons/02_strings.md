@@ -1,27 +1,24 @@
 # 2. Remember and forget
 
-Store values under names, count with them, and let them disappear on time.
+Store values under names, count with them, and have them disappear on time.
 
-Nightowl's front page takes a long time to put together, and it is the same for everyone. So the web server wants to say "remember this page under the name `front`, for 60 seconds". It also wants to count visitors.
+Nightowl's front page takes a while to put together, and it's the same page for everybody. So the web server would like to say "remember this under the name `front`, but only for 60 seconds". It would also like to count visitors while it's at it.
 
-Both need the same thing: a dictionary from *key* to *value*. That dictionary is the heart of Redis. Everything after this chapter is a new kind of value or a new way to protect the dictionary.
+You can do both with a dictionary that goes from a *key* to a *value*. Redis is mostly that: a dictionary you can reach over the network. Everything you build after this chapter either adds a new kind of value to it or keeps it safe.
 
-## A deadline is a moment, not a duration
+## Store the deadline as a clock time
 
-Most keys live until they are deleted. A few have a deadline. Keep the deadlines in a second dictionary, so that keys without one cost nothing extra.
+Most keys stay around until someone deletes them, and only a few have a deadline. Put the deadlines in a second dictionary, so the keys that don't have one cost you nothing extra.
 
-When a client says "for 10 seconds", turn that into a clock time straight away. "Ten seconds" means something different each time you look at it. "12:00:10" does not.
+When a client says "for 10 seconds", work out the clock time right away and store that. "Ten seconds" is useless a moment later, because you'd have to remember when you heard it. "12:00:10" stays correct whenever you look.
 
-[Figure: The life of one key](https://jeyavardhan-l.github.io/creating-redis/strings.html#expiry) The key gets ten seconds to live. Let the clock run past its deadline, press GET, and compare what the client sees with what is still in memory. Then switch off one of the two cleaners.
+[Figure: The life of one key](https://jeyavardhan-l.github.io/creating-redis/strings.html#expiry) This key has ten seconds to live. Let the clock run past that, press GET, and compare what the client gets with what's still in memory. Then try switching off one of the two cleaners.
 
-There are two cleaners, and you need both:
-
-- **On access.** Before anybody uses a key, check its deadline. This makes every answer correct.
-- **In the background.** A few times a second, look at some keys that have deadlines and remove the dead ones. This frees memory that nobody asks about.
+As the figure shows, there are two cleaners. The first one checks a key's deadline whenever somebody uses it, and that's enough to make every answer correct. But plenty of keys are never asked for again, and they'd sit in memory forever. So a second cleaner runs in the background a few times a second, looks at some of the keys that have deadlines, and throws out the dead ones.
 
 ## Step 1: one door to the data
 
-Put both dictionaries in a class and let every command go through it. If commands looked into the dictionary directly, one of them would sooner or later forget to check the deadline.
+Put both dictionaries into a class and make every command go through it. If commands could reach into the dictionary themselves, sooner or later you'd write one that forgets to check the deadline.
 
 ```python new store.py
 """The data, and the deadlines of the keys that have one."""
@@ -104,13 +101,13 @@ class Store:
                 return
 ```
 
-`sweep` looks at a random handful. If a quarter or more of them were dead there are probably many others, so it goes round again. If few were dead, it stops and lets clients have the thread.
+`sweep` picks a random handful of keys. If at least a quarter of them turned out to be dead, there are probably lots more, so it goes around again. Otherwise it stops and gives the thread back to the clients.
 
-`on_change` and `on_expire` are doorbells. Nobody answers them yet. From chapter 3 on, other parts of the server will want to know that a key has changed, and this is the single place that knows.
+Think of `on_change` and `on_expire` as doorbells. Nobody's listening for them yet, but from chapter 3 on, other parts of the server will want to know when a key has changed, and this class is the one place that always knows.
 
 ## Step 2: read numbers strictly
 
-Clients send numbers as text. Python's `int()` is friendlier than Redis: it accepts `" 1"`, `"+1"` and `"1_000"`. Decide what is allowed first, then convert.
+Clients send numbers as text, and Python's `int()` is more forgiving than Redis. It happily takes `" 1"`, `"+1"` and even `"1_000"`. So check that the text looks right first, and only then convert it.
 
 ```python new values.py
 """Turning words from the client into numbers, strictly."""
@@ -132,7 +129,7 @@ def whole_number(text, error=NOT_WHOLE):
     return number
 ```
 
-The part `{0,18}` allows 19 digits at most. That turns away a number with a million digits before Python spends time on it.
+The `{0,18}` part means 19 digits at the most. If someone sends you a number with a million digits, it gets turned away before Python wastes any time on it.
 
 ```python try
 from resp import ReplyError
@@ -149,7 +146,7 @@ for bad in (b"", b" 1", b"+1", b"01", b"-0", b"1_000", b"9" * 19):
 
 ## Step 3: SET and GET
 
-`SET` takes options in any order, so walk through them one at a time. `EX` and `PX` use up one more word, the amount.
+The options of `SET` can come in any order, so go through them one by one. `EX` and `PX` each take the next word as well, which is the amount.
 
 ```python new strings.py
 """Plain values, counters and deadlines."""
@@ -202,17 +199,17 @@ def get(server, session, key):
     return server.store.get(key, bytes)
 ```
 
-`NX` means "only if the key is new" and `XX` means "only if it exists".
+`NX` means "only if this key is new", and `XX` means "only if it already exists".
 
-The lines with `log_as` do nothing useful today. In chapter 10 the server writes a diary of every change, and there "in 10 seconds" would be the wrong thing to write down. This is where the clock time is known, so it is noted here.
+The `log_as` lines don't do anything yet. In chapter 10 the server starts keeping a diary of every change, and "in 10 seconds" would be a silly thing to write in a diary. This function happens to know the real clock time, so it leaves a note of it for later.
 
 ## Step 4: counters
 
-[Figure: Two visitors at the same moment](https://jeyavardhan-l.github.io/creating-redis/strings.html#lost) Step through two web servers that both count a visit. Then switch to INCR and step through it again.
+[Figure: Two visitors at the same moment](https://jeyavardhan-l.github.io/creating-redis/strings.html#lost) Step through two web servers that each count a visitor. Then switch to INCR and do it again.
 
-A client could read a number, add one and store it. When two clients do that together, one of the visits gets lost. `INCR` does the whole step inside the server, where nothing can come between.
+A client could read the number, add one and write it back. As you've just seen, when two clients do that at the same moment, one of the visits disappears. `INCR` does all of it inside the server, where nobody can get in between.
 
-A counter is an ordinary value that happens to hold digits.
+There's no special counter type, by the way. A counter is an ordinary value that happens to be made of digits.
 
 ```python add strings.py
 def add(server, key, amount):
@@ -239,7 +236,7 @@ def incrby(server, session, key, amount):
     return add(server, key, whole_number(amount))
 ```
 
-> **Trap.** Write `text is None`, and not `if not text`. An empty value is a value. `if not text` would treat `""` as a missing key and count from zero.
+> **Trap.** Write `text is None` here. If you write `if not text`, an empty value `""` counts as a missing key, and you'll start counting from zero on top of something that was there.
 
 ## Step 5: the commands around them
 
@@ -318,7 +315,7 @@ def ttl(server, session, key):
     return left if left < 0 else (left + 500) // 1000
 ```
 
-`TTL` means *time to live*. It answers -1 for a key without a deadline and -2 for a key that does not exist.
+`TTL` is short for *time to live*. It answers -1 if the key has no deadline and -2 if there's no such key.
 
 ## Step 6: connect the store to the server
 
@@ -346,7 +343,7 @@ from store import Store
             self.store.sweep()
 ```
 
-The background cleaner needs to be started next to the listener:
+The background cleaner has to be started alongside the listener:
 
 ```python replace server.py Server.serve
     async def serve(self):
@@ -358,7 +355,7 @@ The background cleaner needs to be started next to the listener:
         await listener.serve_forever()
 ```
 
-And the new commands have to be loaded:
+And don't forget to load the new commands:
 
 ```python imports main.py
 import strings
@@ -378,7 +375,7 @@ OK
 "<h1>Tonight</h1>"
 ```
 
-Wait a few seconds and ask again. You get `(nothing)`.
+Wait a few seconds and ask for `front` again. You'll get `(nothing)`.
 
 ```
 python check.py 2
@@ -388,21 +385,21 @@ python check.py 2
 
 **In:** How does Redis delete expired keys without a timer for each one?
 
-**Out:** In two ways. Every read checks the deadline first, so a client never sees a dead key. And several times a second the server takes a small random sample of the keys that have deadlines and removes the dead ones, repeating while many of them are dead. The first keeps answers right, the second gives the memory back.
+**Out:** It does it in two ways. Whenever a key is read, Redis checks its deadline first, so a client can never see a dead key. And several times a second it takes a small random sample of the keys that have deadlines and removes the dead ones, going again if there were a lot of them. The check on reading keeps the answers right, and the sampling gets the memory back.
 
 ## Test yourself
 
-<details><summary>Is checking on access not enough?</summary>
+<details><summary>Wouldn't checking on access be enough?</summary>
 
-The answers would be right. But a key that nobody asks for again would stay in memory forever. Think of login sessions: most are never read after they expire.
+Your answers would all be correct, yes. But a key that nobody ever asks for again would stay in memory for good. Login sessions are like that: most of them are never looked at after they expire.
 </details>
 
-<details><summary>Should INCR keep the deadline of a key?</summary>
+<details><summary>Should INCR keep a key's deadline?</summary>
 
-Yes. It changes the value of the same key. That makes a simple rate limit possible: count requests in a key that disappears after a minute.
+Yes, since it only changes the value of a key that's already there. It's handy, too. You can count requests in a key that disappears after a minute, and you've got yourself a simple rate limit.
 </details>
 
 <details><summary>Why does a plain SET remove the old deadline?</summary>
 
-It stores a new value, and the old deadline belonged to the old one. Forgetting this leads to values that vanish for no visible reason.
+Because it stores a new value, and the deadline belonged to the old one. If you forget this, values start vanishing and it'll take you a long time to work out why.
 </details>

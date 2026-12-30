@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>6. A million yes or no answers · Build Redis</title>
-<meta name="description" content="Use single bits to remember who was here, in very little memory.">
+<meta name="description" content="Remember who was here today, using a single bit per person.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/bits.html">
 <meta property="og:title" content="6. A million yes or no answers · Build Redis">
-<meta property="og:description" content="Use single bits to remember who was here, in very little memory.">
+<meta property="og:description" content="Remember who was here today, using a single bit per person.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/bits.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,16 +26,16 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">06 &middot; A million yes or no answers</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 06</span><h1>A million yes or no answers</h1><p class="lede">Use single bits to remember who was here, in very little memory.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 06</span><h1>A million yes or no answers</h1><p class="lede">Remember who was here today, using a single bit per person.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#finding-one-bit">Finding one bit</a></li><li><a href="#step-1-set-and-read">Step 1: set and read</a></li><li><a href="#step-2-count">Step 2: count</a></li><li><a href="#step-3-combine-days">Step 3: combine days</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>Nightowl wants to know how many different people visited today. Storing a list of names works, but a million names take a lot of room for a question with only two answers per person: was here, or was not.</p>
-<p>Every user already has a number. So take a long row of bits, all 0, and when user 42 visits, set bit 42 to 1. A million users fit in 125 kilobytes.</p>
+<p>Nightowl wants to know how many different people visited today. You could keep a list of names, but a million names take up a lot of room when all you want to know about each person is whether they came or not.</p>
+<p>Every user already has a number. So imagine a long row of bits that all start at 0, and when user 42 drops by, you set bit 42 to 1. A million users fit into 125 kilobytes this way, which is less than most photos on your phone.</p>
 <h2 id="finding-one-bit">Finding one bit</h2>
-<p>Memory is handed out in bytes, and a byte has eight bits. So two small sums lead you to the right one: divide by 8 to find the byte, and the rest tells you the place inside it.</p>
-<figure class="fig" id="bitgrid"><span class="fig-label">FIG_014</span><div class="fig-body" data-fig="bitgrid"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Eight bits to a byte</b> Click bits to switch them. The sums below show how the server finds the one you clicked, and the last line shows the same bytes as text.</figcaption></figure>
-<p>Redis counts bits from the left. Bit 0 is the first bit of the first byte, the one that is worth 128. To touch just one bit, you use a <em>mask</em>: a byte in which only that bit is 1.</p>
-<p>There is no new kind of value here. A bitmap is an ordinary string, and <code>GET</code> works on it.</p>
+<p>Computers hand out memory in bytes, and there are eight bits in a byte. To find a bit, divide its number by 8. The result tells you which byte it’s in, and the remainder tells you the place inside that byte.</p>
+<figure class="fig" id="bitgrid"><span class="fig-label">FIG_014</span><div class="fig-body" data-fig="bitgrid"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Eight bits to a byte</b> Click the bits to switch them on and off. Underneath you’ll see how the server finds the one you clicked, and what the same bytes look like as text.</figcaption></figure>
+<p>Redis counts bits from the left, so bit 0 is the first bit of the first byte, the one that’s worth 128. To change one bit without disturbing its neighbours, you use a <em>mask</em>, which is a byte where only that bit is 1.</p>
+<p>You don’t need a new kind of value for any of this. A bitmap is a plain string, and <code>GET</code> works on it.</p>
 <h2 id="step-1-set-and-read"><span class="step">Step 1</span>Set and read</h2>
 <div class="excerpt"><header><span><b>bits.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="bits.py: New file"><code data-code><span class="tk-s">"""Strings, used as long rows of bits. Bit 0 is the leftmost."""</span>
 <span class="tk-k">from</span> commands <span class="tk-k">import</span> MANY, command
@@ -78,11 +78,11 @@ BAD_OFFSET = <span class="tk-s">"ERR bit offset is not an integer or out of rang
         <span class="tk-k">return</span> 0                    <span class="tk-c"># past the end, everything is 0</span>
     <span class="tk-k">return</span> 1 <span class="tk-k">if</span> data[offset // 8] &amp; (128 &gt;&gt; offset % 8) <span class="tk-k">else</span> 0
 </code></pre></div>
-<p><code>|</code> with the mask switches a bit on and leaves the other seven alone. <code>&amp;</code> with the reversed mask switches it off.</p>
-<div class="trap"><p><strong>Trap.</strong> One <code>SETBIT</code> with offset 4,000,000,000 creates a value of 500 MB, because the string has to reach that far. Bitmaps suit numbers that are close together.</p></div>
+<p>Using <code>|</code> with the mask switches a bit on and leaves the other seven alone. Using <code>&amp;</code> with the mask flipped around switches it off.</p>
+<div class="trap"><p><strong>Trap.</strong> A single <code>SETBIT</code> with offset 4,000,000,000 creates a 500 MB value, because the string has to be long enough to reach that bit. Bitmaps are great when your numbers sit close together, and terrible when they don’t.</p></div>
 <h2 id="step-2-count"><span class="step">Step 2</span>Count</h2>
-<p>How many people came today? Count the ones. Python can treat the whole string as a single huge number and count its bits in one go, which is far quicker than a loop.</p>
-<p>The range counts bytes, unless the client adds <code>BIT</code>.</p>
+<p>To find out how many people came, count the ones. You could loop over the bytes, but Python can treat the whole string as one gigantic number and count its bits in one go, which is much faster.</p>
+<p>A range is counted in bytes, unless the client adds <code>BIT</code>.</p>
 <div class="excerpt"><header><span><b>bits.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="bits.py: Add to the end"><code data-code>@command(<span class="tk-s">"BITCOUNT"</span>, 1, 4)
 <span class="tk-k">def</span> bitcount(server, session, key, *options):
     <span class="tk-k">if</span> len(options) == 1:
@@ -100,11 +100,11 @@ BAD_OFFSET = <span class="tk-s">"ERR bit offset is not an integer or out of rang
         number = number &gt;&gt; (size - high) &amp; (2**(high - low) - 1)
     <span class="tk-k">return</span> number.bit_count()
 </code></pre></div>
-<p>The last sum cuts out a window: move the number right until the window’s end is at the edge, then keep only as many bits as the window is wide.</p>
+<p>That last calculation cuts out a window. It shifts the number to the right until the end of the window lines up with the edge, and then keeps only as many bits as the window is wide.</p>
 <h2 id="step-3-combine-days"><span class="step">Step 3</span>Combine days</h2>
-<p>“Who came on both days?” is a question about two bitmaps. Put one above the other and look at each column.</p>
-<figure class="fig" id="combine"><span class="fig-label">FIG_015</span><div class="fig-body" data-fig="combine"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Two days, one answer</b> Switch between AND, OR and XOR, and read the question that each one answers. Click a bit to change it.</figcaption></figure>
-<p>If one value is shorter, act as if zeros followed it.</p>
+<p>Suppose you want to know who came on both days. Put the two bitmaps on top of each other and go through them column by column.</p>
+<figure class="fig" id="combine"><span class="fig-label">FIG_015</span><div class="fig-body" data-fig="combine"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Two days, one answer</b> Switch between AND, OR and XOR and see which question each of them answers. You can click a bit to change it.</figcaption></figure>
+<p>If one of the values is shorter, pretend there are zeros after it.</p>
 <div class="excerpt"><header><span><b>bits.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="bits.py: Add to the end"><code data-code>@command(<span class="tk-s">"BITOP"</span>, 3, MANY, writes=<span class="tk-k">True</span>)
 <span class="tk-k">def</span> bitop(server, session, operation, target, *sources):
     operation = operation.upper()
@@ -146,20 +146,20 @@ BAD_OFFSET = <span class="tk-s">"ERR bit offset is not an integer or out of rang
 6379&gt; GET monday
 "h"
 </code></pre></div>
-<p>The letter <code>h</code> is 01101000 in bits. Bits 1, 2 and 4 are set, and that is all a letter is.</p>
+<p>You marked users 1, 2 and 4 and ended up with the letter <code>h</code>. That’s because <code>h</code> is stored as 01101000, with bits 1, 2 and 4 switched on.</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 6
 </code></pre></div>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How would you count the daily visitors of a site with ten million users?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Give every user a number and keep one bitmap per day. A visit sets one bit. Ten million bits are 1.25 MB, and counting the ones gives the number of visitors. Combining two days with AND shows who came back, and nobody is counted twice, because a bit that is already 1 stays 1.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How would you count the daily visitors of a site with ten million users?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">I’d give every user a number and keep one bitmap per day. A visit sets one bit, ten million bits are 1.25 MB, and counting the ones gives the number of visitors. Combining two days with AND shows who came back. Nobody gets counted twice either, because setting a bit that’s already 1 doesn’t change anything.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
 <details><summary>How much memory does it take to mark only user 80,000,000?</summary>
-<p>10 MB. The value has to reach that far, and everything before it is zeros. For a few scattered users, a list of numbers would be smaller.</p>
+<p>10 MB, nearly all of it zeros, because the value has to reach that far. If you only have a few scattered users, a plain list of numbers would be smaller.</p>
 </details>
-<details><summary>SETBIT k 7 0 on a missing key: does it create the key?</summary>
-<p>Yes. The value grows to include bit 7, so you get one byte of zeros.</p>
+<details><summary>Does SETBIT k 7 0 create the key if it’s missing?</summary>
+<p>Yes. The value grows until it includes bit 7, so you get one byte of zeros.</p>
 </details>
-<details><summary>What could you build with SETBIT and GETBIT?</summary>
-<p>A <em>Bloom filter</em>. It answers “have I seen this before?” with very little memory. It is sometimes wrong when it says yes, and never when it says no.</p>
+<details><summary>What else could you build with SETBIT and GETBIT?</summary>
+<p>Have a look at <em>Bloom filters</em>. They answer “have I seen this before?” with very little memory. When one says no, you can trust it. When it says yes, it’s occasionally wrong.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 6</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="06_bits" hidden>Mark as done</button></div>
 </div>

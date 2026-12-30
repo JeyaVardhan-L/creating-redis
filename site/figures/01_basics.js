@@ -16,11 +16,11 @@
       buffer.replaceChildren(...(rest ? [...rest].map((c) => cell(c === " " ? "\u00a0" : c, "wash pop")) : [none()]));
       ready.replaceChildren(...(commands.length ? commands.map((c) => el("span", { class: "pill pop" }, c)) : [none()]));
       deliver.textContent = ["Deliver part 1", "Deliver part 2", "Start again"][parts];
-      say.say(parts === 0 ? "The client has sent two commands. The network will hand them over in two parts, cut at the red line."
-        : parts === 2 ? "Now everything is here. The kept bytes and the new ones together make whole commands, and nothing is lost."
-        : !commands.length ? `You got <b>${esc(rest)}</b>. That is not a whole command yet, so keep it in the buffer and wait for more.`
-        : rest ? `One whole command, so run it. After it comes <b>${esc(rest)}</b>, the start of the next one. Keep that part.`
-        : "This time the cut fell exactly between two commands. You cannot count on that.");
+      say.say(parts === 0 ? "The client has sent two commands. They'll reach you in two parts, cut at the red line."
+        : parts === 2 ? "Now you have the rest. Put it behind the bytes you kept and you get whole commands, with nothing missing."
+        : !commands.length ? `You got <b>${esc(rest)}</b>. That's not a whole command yet, so keep it in the buffer and wait for more.`
+        : rest ? `There's a whole command, so you can run it. Behind it is <b>${esc(rest)}</b>, which is the start of the next one. Hang on to that.`
+        : "You got lucky, the cut fell exactly between two commands. Don't count on that happening.");
     }
     body.append(slider("Cut after", 1, text.length - 1, cut, (v) => { cut = v; parts = 0; draw(); }, (v) => `${v} bytes`),
       lane("On the way", way), lane("Your buffer", buffer), lane("Ready to run", ready), say, controls(deliver));
@@ -40,9 +40,9 @@
       const total = list.reduce((sum, w) => sum + size(w) + String(size(w)).length + 5, String(list.length).length + 3);
       const accent = list.find((w) => size(w) !== [...w].length);
       say.say(!list.length ? "Type something, or pick one of the examples."
-        : accent ? `Look at <b>${esc(accent)}</b>: ${[...accent].length} characters, but ${size(accent)} bytes. The number always counts bytes.`
-        : list.some((w) => /\s/.test(w)) ? "A space inside a word is no problem. The reader knows how many bytes to take, so it never has to search for the end."
-        : `${total} bytes in all. Each <b>\\r\\n</b> marks the end of a piece. The blue cards are the words you typed.`);
+        : accent ? `Look at <b>${esc(accent)}</b>. It has ${[...accent].length} characters but takes ${size(accent)} bytes, and the number always counts bytes.`
+        : list.some((w) => /\s/.test(w)) ? "The space doesn't cause any trouble. The reader knows how many bytes to take, so it never has to look for the end."
+        : `That's ${total} bytes in all. The blue cards are the words you typed, and each <b>\\r\\n</b> marks the end of a piece.`);
     }
     const use = (text) => { field.value = text; draw(); };
     body.append(field, controls(label("Try"), ...["SET city Oslo", "PING", 'SET note "two words"', "SET name Zo\u00eb"].map((t) => chip(t, () => use(t)))), cards, say);
@@ -68,7 +68,7 @@
       board.set("s", "<small>waiting for work</small>");
       time.replaceChildren(el("span", { class: "empty" }, "nothing yet"));
       go.textContent = "Run";
-      say.say(slow ? "Client B now asks for something that takes long: KEYS * looks at every key there is." : "Three clients have sent commands at almost the same time. Press Run.");
+      say.say(slow ? "Client B now wants something slow. KEYS * has to look at every single key." : "Three clients have sent commands at almost the same moment. Press Run.");
     }
     async function start() {
       reset();
@@ -79,7 +79,7 @@
         const cost = what === "KEYS *" ? 400 : 1;
         board.mark([id, "s"]);
         if (!await board.fly(id, "s", what, { down: "narrow", ms: 550 }) || mine !== run) return;
-        board.set("s", `<span class="pill">${what}</span><small>${cost > 1 ? "busy, nobody else gets a turn" : "a moment's work"}</small>`);
+        board.set("s", `<span class="pill">${what}</span><small>${cost > 1 ? "busy, nobody else gets a turn" : "done in no time"}</small>`);
         if (cost > 1) board.mark(["a", "c"], "bad");
         time.append(el("span", { class: `pill ${cost > 1 ? "bad" : "soft"} pop`, style: cost > 1 ? "padding-inline: 44px" : "" }, `${id.toUpperCase()} ${cost} ms`));
         await sleep(cost > 1 ? 2200 : 450);
@@ -91,8 +91,8 @@
       board.mark([]);
       board.set("s", "<small>waiting for work</small>");
       go.textContent = "Run again";
-      say.say(slow ? "One slow command, and <b>everyone behind it waited</b>. That is the price of a single thread, so no command may take long."
-        : "Each command took its turn, one after the other. They are so short that nobody noticed. And because only one runs at a time, no locks are needed.");
+      say.say(slow ? "There was only one slow command, but <b>everyone behind it had to wait</b>. With a single thread, you can't afford commands that take long."
+        : "The commands took turns, and they're so short that nobody noticed. Since only one runs at a time, you don't need any locks either.");
     }
     body.append(controls(toggle("Client B sends a slow command", (on) => { slow = on; reset(); })), board.node, el("div", { style: "height:18px" }),
       lane("The thread's day", time), say, controls(go));
@@ -122,12 +122,12 @@
       seen.innerHTML = `<h4>What the client sees</h4><div class="big">${answer || "&ndash;"}</div><small>${last === undefined ? "no GET yet" : `GET front at second ${last}`}</small>`;
       memory.className = `box ${there ? (dead ? "bad" : "on") : "mute"}`;
       memory.innerHTML = `<h4>What is in memory</h4><div class="big">${there ? "front = &lt;page&gt;" : "empty"}</div><small>${there ? `deadline: second 10${dead ? ", already over" : ""}` : `removed at second ${gone}`}</small>`;
-      say.say(stale ? '<span class="bad">Wrong answer.</span> The key died at second 10, but nobody checked, and the client got an old page.'
-        : !there && gone === caught ? "GET found the deadline had passed, removed the key and answered \"nothing\". The client can never see a dead key."
-        : !there ? "Nobody had to ask. The background cleaner came by and freed the memory."
-        : dead && !sweeper ? "The key is dead, but its page still fills memory. Without the background cleaner it stays until somebody asks for it."
-        : dead ? "The deadline is over, and the page is still in memory. That is fine for a moment. Press GET now."
-        : `The key is alive for ${10 - t} more second${10 - t === 1 ? "" : "s"}. GET returns the page.`);
+      say.say(stale ? '<span class="bad">Wrong answer.</span> The key died at second 10, but nobody checked, so the client got an old page.'
+        : !there && gone === caught ? "GET noticed that the deadline had passed, removed the key and answered \"nothing\". A client never gets to see a dead key."
+        : !there ? "Nobody even had to ask. The background cleaner came by and freed the memory."
+        : dead && !sweeper ? "The key is dead, but its page is still taking up memory. With no background cleaner, it stays there until somebody asks for it."
+        : dead ? "The deadline has passed and the page is still in memory. That's fine for a moment. Try GET now."
+        : `The key has ${10 - t} second${10 - t === 1 ? "" : "s"} left, so GET returns the page.`);
     }
     body.append(controls(toggle("Check on access", (on) => { onAccess = on; gets = []; draw(); }, true), toggle("Background cleaner", (on) => { sweeper = on; gets = []; draw(); }, true)),
       time, el("div", { class: "pair" }, seen, memory), say, controls(btn("GET front", () => { gets.push(t); draw(); }, "main"), run));
@@ -141,15 +141,15 @@
     wide: { columns: "1fr 1fr 1fr", areas: ["a r b"], gap: "30px 110px" },
     narrow: { columns: "1fr 1fr", areas: ["a b", "r r"], gap: "48px 16px" },
     scripts: [[
-      { say: "Two visitors arrive in the same moment, one at each web server. The count should go from 7 to 9." },
+      { say: "Two visitors arrive at the same moment, one at each web server. The count should go from 7 to 9." },
       { go: [["a", "r", "GET visits"], ["r", "a", "7"]], set: { a: "<small>knows: 7<br>plans to write 8</small>" }, on: ["a"], say: "Server A reads the count and adds one in its own memory." },
-      { go: [["b", "r", "GET visits"], ["r", "b", "7"]], set: { b: "<small>knows: 7<br>plans to write 8</small>" }, on: ["b"], say: "Before A has written, server B reads too. It also gets 7." },
-      { go: [["a", "r", "SET visits 8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>done</small>" }, on: ["r"], say: "A writes 8. So far, so good." },
-      { go: [["b", "r", "SET visits 8"]], set: { b: "<small>done</small>" }, bad: ["r"], say: '<span class="bad">One visitor is missing.</span> B also writes 8. Two people came, and the count went up by one.' },
+      { go: [["b", "r", "GET visits"], ["r", "b", "7"]], set: { b: "<small>knows: 7<br>plans to write 8</small>" }, on: ["b"], say: "A hasn't written anything back yet when server B reads the count. It gets 7 as well." },
+      { go: [["a", "r", "SET visits 8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>done</small>" }, on: ["r"], say: "A writes 8, and so far everything is fine." },
+      { go: [["b", "r", "SET visits 8"]], set: { b: "<small>done</small>" }, bad: ["r"], say: '<span class="bad">One visitor is missing.</span> B writes 8 as well. Two people came, but the count only went up by one.' },
     ], [
-      { say: "The same two visitors. This time the servers do not read. They say what they want: add one." },
-      { go: [["a", "r", "INCR visits"], ["r", "a", "8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>was told: 8</small>" }, on: ["r"], say: "Redis reads, adds and writes in one go. With one thread, nobody can come in between." },
-      { go: [["b", "r", "INCR visits"], ["r", "b", "9"]], set: { r: '<small>visits</small><div class="big">9</div>', b: "<small>was told: 9</small>" }, on: ["r"], say: '<span class="good">Both visitors are counted.</span> It does not matter who comes first.' },
+      { say: "Here are the same two visitors. This time the servers don't read anything, they just ask Redis to add one." },
+      { go: [["a", "r", "INCR visits"], ["r", "a", "8"]], set: { r: '<small>visits</small><div class="big">8</div>', a: "<small>was told: 8</small>" }, on: ["r"], say: "Redis reads, adds and writes in one go. It only has one thread, so nobody can get in between." },
+      { go: [["b", "r", "INCR visits"], ["r", "b", "9"]], set: { r: '<small>visits</small><div class="big">9</div>', b: "<small>was told: 9</small>" }, on: ["r"], say: '<span class="good">Both visitors are counted.</span> It doesn\'t matter who comes first.' },
     ]],
   });
 
@@ -166,11 +166,11 @@
       const n = items.length, from = Math.max(low < 0 ? low + n : low, 0), to = Math.min(high < 0 ? high + n : high, n - 1);
       buttons.forEach((b, i) => (b.disabled = i % 2 ? n === 0 : n === 8));
       row.replaceChildren(...(n ? items.map((item, i) => el("span", { class: "column" }, el("small", {}, i), cell(item, i >= from && i <= to ? "on" : ""), el("small", {}, i - n)))
-        : [el("span", { class: "empty" }, "The list is empty, so the key no longer exists.")]));
+        : [el("span", { class: "empty" }, "The list is empty, so its key is gone too.")]));
       const found = items.slice(from, Math.max(to + 1, from));
       say.say(`<span class="tag">LRANGE mail ${low} ${high}</span>` + (found.length ? `returns <b>${found.join(" ")}</b>. `
-        + (low < 0 || high < 0 ? "Negative numbers count from the right, so -1 is always the last item." : high >= n ? "Stop lies past the end. That is no error, the range just ends earlier." : "Both ends are included.")
-        : "returns an empty list. Start lies behind stop, or past the end."));
+        + (low < 0 || high < 0 ? "Negative numbers count from the right, so -1 is always the last item." : high >= n ? "Stop is past the end, which is fine. The range just ends sooner." : "Both ends are included.")
+        : "returns an empty list, because start comes after stop or is past the end."));
     }
     body.append(controls(label("Left end"), buttons[0], buttons[1], el("span", { class: "gap" }), label("Right end"), buttons[2], buttons[3]), row,
       slider("start", -8, 7, low, (v) => { low = v; draw(); }), slider("stop", -8, 7, high, (v) => { high = v; draw(); }), say);
@@ -190,9 +190,9 @@
     for (const id of ["a", "b"]) {
       wait[id] = btn("", async () => {
         if (busy) return;
-        if (queue.includes(id)) { queue = queue.filter((x) => x !== id); say.say(`Worker ${id.toUpperCase()} closed its connection. Its note is thrown away, so no job can be sent to it by mistake.`); }
-        else if (list.length) { got[id] = list.shift(); say.say("There was already something in the list, so the worker did not have to wait."); }
-        else { queue.push(id); got[id] = null; say.say(queue.length === 1 ? `Worker ${id.toUpperCase()} sent BLPOP and gets no answer yet. The server wrote a note and went on with other clients.` : `Now both are waiting. Worker ${queue[0].toUpperCase()} came first.`); }
+        if (queue.includes(id)) { queue = queue.filter((x) => x !== id); say.say(`Worker ${id.toUpperCase()} hung up. Its note gets thrown away, so no job can be sent to it by mistake.`); }
+        else if (list.length) { got[id] = list.shift(); say.say("There was already something in the list, so this worker didn't have to wait."); }
+        else { queue.push(id); got[id] = null; say.say(queue.length === 1 ? `Worker ${id.toUpperCase()} sent BLPOP and hasn't heard back. The server wrote itself a note and went on with other clients.` : `Now both of them are waiting. Worker ${queue[0].toUpperCase()} was here first.`); }
         draw();
       });
     }
@@ -217,9 +217,9 @@
       }
       busy = false;
       draw();
-      say.say(!served.length ? "Nobody was waiting, so the list keeps it."
-        : served.length === 1 ? `Worker ${served[0]} was first in the notes and got the first job.${list.length ? ` The rest stays in the list.` : queue.length ? " The other one goes on waiting." : ""}`
-        : `Worker ${served[0]} waited longest and got the first job, then worker ${served[1]}.${list.length ? " What is left stays in the list." : ""}`);
+      say.say(!served.length ? "Nobody was waiting, so it stays in the list."
+        : served.length === 1 ? `Worker ${served[0]} was first in the notes and got the first job.${list.length ? ` The rest stays in the list for later.` : queue.length ? " The other one keeps waiting." : ""}`
+        : `Worker ${served[0]} waited longest and got the first job, then worker ${served[1]}.${list.length ? " Whatever is left stays in the list." : ""}`);
     }, "main");
     const one = push(1), three = push(3);
     function draw() {

@@ -1,16 +1,16 @@
 # 11. A photograph of everything
 
-Save the whole dataset in one compact file, and read it back.
+Save all your data in one compact file, and read it back in.
 
-The log from chapter 10 is a diary. To know what the stock is, you have to read it from the first page. A *snapshot* is a photograph: it shows how things are now and says nothing about how they got there. It is smaller and loads faster, but what happens after the picture is not on it.
+If the log from chapter 10 is a diary, then finding out what's in stock today means reading it from the first page. A *snapshot* is more like a photograph. It shows you how things are right now, though not how they got that way. It's smaller and it loads faster, but anything that happens after you've taken it isn't in the picture.
 
-Redis calls its format RDB. You will need it again in the next chapter, where a second server gets its first copy of the data this way.
+Redis calls its snapshot format RDB. You'll need it again in the next chapter, because it's also how a second server gets its first copy of the data.
 
 ## A file, byte by byte
 
-This is not a text file. Each byte has a job, and the reader learns what comes next from the byte before.
+This isn't a text file. Every byte has a job, and each one tells you what to expect next.
 
-[Figure: A whole snapshot](https://jeyavardhan-l.github.io/creating-redis/snapshots.html#rdbfile) This file holds one key, fruit, with the value plum. Click any part to see what it means.
+[Figure: A whole snapshot](https://jeyavardhan-l.github.io/creating-redis/snapshots.html#rdbfile) This file holds a single key, fruit, with the value plum. Click any part to find out what it's for.
 
 | Byte | What follows |
 |---|---|
@@ -24,13 +24,13 @@ This is not a text file. Each byte has a job, and the reader learns what comes n
 
 ## Lengths that grow only when needed
 
-Most strings are short, so it would be wasteful to spend eight bytes on every length. The first two bits of a length say how many bytes it takes.
+Most strings are short, so spending eight bytes on every length would be a waste. Redis uses the first two bits of a length to say how many bytes the length itself takes up.
 
-[Figure: How a length is stored](https://jeyavardhan-l.github.io/creating-redis/snapshots.html#lengths) Move the slider and watch the number of bytes jump from one to two to five.
+[Figure: How a length is stored](https://jeyavardhan-l.github.io/creating-redis/snapshots.html#lengths) Move the slider and watch it jump from one byte to two, and then to five.
 
-The fourth pattern, `11`, is not a length at all. It says "this string is packed in a special way": as a small number, or compressed.
+There's a fourth pattern, `11`, and it doesn't stand for a length at all. It means the string that follows is packed in a special way, either as a small number or compressed.
 
-> **Trap.** Lengths are stored with the largest byte first, and nearly everything else has the smallest byte first. In Python's `struct` module that is `>` and `<`.
+> **Trap.** Lengths are stored with the largest byte first, while nearly everything else in the file has the smallest byte first. In Python's `struct` module, that's `>` for the first kind and `<` for the second.
 
 ## Step 1: a reader that remembers its place
 
@@ -88,11 +88,11 @@ class Reader:
         raise ValueError("unknown kind of string")
 ```
 
-Everything else is built from these four small functions.
+The rest of the loading code is built out of these four little functions.
 
 ## Step 2: unpack compressed strings
 
-Redis compresses long strings with a simple method called LZF. The packed data is a row of instructions, and there are only two kinds. "Here are some new bytes, copy them." And "go back this far in what you have already written, and repeat that many bytes".
+Redis squeezes long strings with a simple method called LZF. The packed data is a row of instructions, and there are only two kinds. One says "here are some new bytes, copy them". The other says "go back this far in what you've already written, and repeat that many bytes".
 
 ```python add rdb.py
 def unpack_lzf(data, size):
@@ -119,7 +119,7 @@ def unpack_lzf(data, size):
     return bytes(out)
 ```
 
-It copies one byte at a time for a reason. The bytes to repeat may include some that were written a moment ago. That is how five bytes can turn into a long run of the same letter:
+The loop at the end copies one byte at a time on purpose, because the bytes you're repeating may include ones that were written just a moment ago. That's how five bytes can turn into a long run of the same letter:
 
 ```python try
 from rdb import Reader, unpack_lzf
@@ -134,7 +134,7 @@ assert unpack_lzf(b"\x00a\xe0\x0a\x00", 20) == b"a" * 20
 
 ## Step 3: load
 
-Loading is one loop. Read a byte, and let it decide what to do. A deadline comes before its key, so keep it until the key has arrived.
+Loading is one loop that reads a byte and lets it decide what to do. The only thing to remember is that a deadline comes before its key, so you have to hang on to it until the key shows up.
 
 ```python add rdb.py
 STREAMS = b"kvlab-streams"          # our own note, explained in step 4
@@ -188,13 +188,13 @@ def run_commands(data, server, session):
         server.dispatch(session, words)
 ```
 
-If the kind is unknown, stop. You cannot skip it, because you do not know how long it is.
+If you meet a kind you don't know, stop. You can't skip over it, because you have no idea how long it is.
 
 ## Step 4: save
 
-Writing is the same in the other direction, and shorter, because you may always choose the simplest form.
+Writing is the same thing backwards, and it's shorter, since you get to pick the simplest form every time.
 
-Streams have a complicated layout of their own in RDB. This server avoids it: it writes them as `XADD` commands into a note, and other programs skip notes they do not know. The file stays valid, but another program will not see your streams.
+I've taken a shortcut with streams. Their layout in RDB is complicated, so this server writes them as `XADD` commands and tucks those into a note. Programs skip notes they don't recognise, so it's still a valid RDB file. Just be aware that no other program will see your streams.
 
 ```python add rdb.py
 def pack_length(number):
@@ -250,11 +250,11 @@ def dump(store):
     return b"".join(out) + bytes([END]) + bytes(8)
 ```
 
-The eight zero bytes at the end mean "no checksum". That is allowed.
+The eight zero bytes at the end mean "no checksum", and Redis is fine with that.
 
 ## Step 5: never destroy the old picture
 
-What if the power fails while you are writing the file? The old snapshot would be half overwritten, and you would have nothing. So write to a second file, force it onto the disk, and then rename it. A rename happens in one step. At every moment the name points to a complete file, the old one or the new one.
+Imagine the power going out while you're writing the file. If you were writing over the old snapshot, you'd now have half a new one and nothing else. So write to a second file, force it onto the disk, and then rename it. A rename happens in a single step, so the name always points to a complete file, whether that's the old one or the new one.
 
 ```python add rdb.py
 def path_of(options):
@@ -275,7 +275,7 @@ def save(server, session):
 
 ## Step 6: load at startup
 
-If there is a log, it knows more than the snapshot, so the log wins. A missing file simply means an empty server.
+If there's a log, it's more up to date than the snapshot, so the log wins. If there's no file at all, you just start empty.
 
 ```python replace server.py Server.load
     def load(self):
@@ -313,7 +313,7 @@ OK
 OK
 ```
 
-Restart the server, and `GET fruit` still answers. To look at the bytes of the file, use this in PowerShell, or `xxd workspace/dump.rdb` on macOS and Linux:
+Restart the server, and `GET fruit` still works. If you're curious what the file looks like inside, run this in PowerShell, or use `xxd workspace/dump.rdb` on macOS and Linux:
 
 ```
 Format-Hex workspace/dump.rdb
@@ -323,27 +323,27 @@ Format-Hex workspace/dump.rdb
 python check.py 11
 ```
 
-The checker builds its own files, byte by byte, and lets your server read them.
+For this one, the checker builds its own files byte by byte and has your server read them.
 
 ## Say it out loud
 
 **In:** Snapshot or log: which one would you use?
 
-**Out:** They are good at different things. The log loses very little, a second at most with the default setting, but it is large and slow to load. The snapshot is compact and loads fast, but everything after it is lost. Redis can use both: a snapshot as the starting point, and a log with the changes since then.
+**Out:** It depends on what you can afford to lose. The log loses very little, about a second with the default setting, but it's big and slow to load. The snapshot is compact and loads fast, but you lose everything that happened after it. Redis can also use both, with a snapshot as the starting point and a log of the changes since then.
 
 ## Test yourself
 
-<details><summary>SAVE takes three seconds for a big dataset. What do clients notice?</summary>
+<details><summary>SAVE takes three seconds on a big dataset. What do clients notice?</summary>
 
-They all wait, because there is one thread. Redis has `BGSAVE` for this. It makes a copy of its own process, and the copy writes the file while the original goes on working.
+They all wait, because there's only one thread. Redis has `BGSAVE` to get around this. It makes a copy of its own process, and the copy writes the file while the original goes on answering clients.
 </details>
 
 <details><summary>A key in the file expired yesterday. What should happen?</summary>
 
-No client may see it. Your server loads it together with its deadline, and the check on access removes it.
+No client should ever see it. Your server loads it along with its deadline, and the check on access gets rid of it.
 </details>
 
-<details><summary>Why not just write the file over the old one?</summary>
+<details><summary>Why not just write the new file over the old one?</summary>
 
-Because a crash halfway leaves you with neither the old data nor the new data.
+If you crash halfway through, you've lost both the old data and the new.
 </details>

@@ -1,22 +1,22 @@
 # 9. Everyone who is listening
 
-Send a message to all clients that want it, right now.
+Send a message to every client that wants it, the moment it happens.
 
-On the page of a popular show, Nightowl displays "12 seats left", and the number should change while people look at it. Asking the server every second would be wasteful. It is better if the server speaks up by itself when something happens.
+When you look at a popular show on Nightowl, the page says "12 seats left", and that number ought to change while you're looking at it. The page could ask the server every second, but with thousands of visitors that's an awful lot of asking for a number that mostly stays the same. It would be nicer if the server spoke up when there was news.
 
-So far, every reply answered a question. Now a client says once "I want to hear about `seats`", and after that messages simply arrive. The name it listens to is a *channel*. Listening is *subscribing*, and sending is *publishing*.
+Up to now, everything your server sent was an answer to a question. Now a client can say once that it wants to hear about `seats`, and from then on messages just turn up. The name it listens to is a *channel*. Listening is called *subscribing*, and sending is called *publishing*.
 
-## A radio station, not a mailbox
+## It works like a radio
 
-[Figure: Publish and subscribe](https://jeyavardhan-l.github.io/creating-redis/pubsub.html#broadcast) Click the listeners to let them join or leave, then publish. The reply to PUBLISH says how many got the message.
+[Figure: Publish and subscribe](https://jeyavardhan-l.github.io/creating-redis/pubsub.html#broadcast) Click the pages to let them join or leave, then publish something. The reply to PUBLISH tells you how many got the message.
 
-Think of a radio. Whoever is tuned in hears the song. Whoever switches on later has missed it. The server keeps nothing: if nobody listens, the message is gone. When messages must not be lost, use the stream from chapter 7.
+If your radio is on, you hear the song. If you switch it on a minute later, you've missed it, and the station won't play it again just for you. Your server doesn't keep the messages either, so if nobody's listening, the message is gone. When you can't afford to lose any, use the stream from chapter 7.
 
 ## Step 1: a place for more checks
 
-A client that listens is in a special state. In the version of RESP you built, a message that was pushed and a reply to a command look the same. If a listening client sent `GET`, it could not tell the answer from a message. So a listening client may only use a few commands.
+A client that's listening is in a slightly odd position. In the version of RESP you've built, a message and a reply look exactly the same. If a listening client sent `GET`, it couldn't tell the answer from a message that happened to arrive just then. So while it's listening, it may only use a handful of commands.
 
-That is a new kind of refusal, and chapters 12 and 13 each bring another. Instead of making `refuse` longer every time, give it a list of checks.
+That gives you a new reason to refuse a command, and chapters 12 and 13 will each bring another one. You could keep adding `if`s to `refuse`, but a list of checks is easier to live with.
 
 ```python add commands.py
 CHECKS = []                         # each one returns a problem or None
@@ -49,11 +49,11 @@ def check(function):
 from commands import CHECKS
 ```
 
-A session without a connection does not exist yet. It appears in chapter 10, when the server runs commands from a file.
+You may wonder how a session could have no connection. It can't yet. Those turn up in chapter 10, when the server starts running commands it reads from a file.
 
 ## Step 2: who listens to what
 
-As with sorted sets, keep two views. From channel to listeners, for publishing. From client to channels, for counting and cleaning up.
+This is a bit like the sorted sets, where you kept the same information in two forms. To publish, you need to go from a channel to its listeners. To count and to clean up, you need to go from a client to its channels.
 
 ```python extend server.py Server.__init__
         self.channels = {}          # channel -> connections
@@ -106,7 +106,7 @@ def unsubscribe(server, session, *names):
     return NO_REPLY
 ```
 
-`SUBSCRIBE a b` sends two replies, one for each channel. That is why the function sends them itself and returns `NO_REPLY`. The number in each reply says how many channels this client now has.
+`SUBSCRIBE a b` sends back two replies, one per channel. A normal command can only return one, so this function does its own sending and returns `NO_REPLY`. The number in each reply says how many channels this client is on by now.
 
 ## Step 3: publish
 
@@ -119,9 +119,9 @@ def publish(server, session, name, text):
     return len(listeners)
 ```
 
-`list(...)` makes a copy first. If a client leaves while you go through the set, Python would complain that the set has changed.
+The `list(...)` makes a copy before the loop starts. If a client left halfway through and you were looping over the original set, Python would complain that it changed size.
 
-`PING` has a special answer for listeners, in the shape of the other messages:
+`PING` has a special answer for listeners, in the same shape as their other messages:
 
 ```python replace basic.py ping
 @command("PING", 0, 1)
@@ -133,7 +133,7 @@ def ping(server, session, text=None):
 
 ## Step 4: clients that leave
 
-A closed connection must not stay in the table. `forget` from chapter 8 is the right place.
+When a connection closes, it has to come out of the table. You already have a good place for that, `forget` from chapter 8.
 
 ```python extend server.py Server.forget
         for name in list(connection.session.channels):
@@ -144,9 +144,9 @@ A closed connection must not stay in the table. `forget` from chapter 8 is the r
 import pubsub
 ```
 
-This time the import goes into `server.py`, because the server uses it. That also puts the commands in the table.
+This time the import goes into `server.py`, because the server itself uses it. The commands end up in the table all the same.
 
-> **Trap.** A listener that stops reading is dangerous. Its messages pile up in *your* memory. Redis disconnects a listener when too much is waiting for it. Your server does not, and adding a limit is a good exercise.
+> **Trap.** Watch out for a listener that stops reading. Its messages pile up in *your* memory. Redis disconnects a listener when too much is waiting for it, and your server doesn't, so adding a limit is a good exercise.
 
 ## See it work
 
@@ -166,7 +166,7 @@ python talk.py
 (number) 1
 ```
 
-The message appears in the first terminal at once.
+The message shows up in the first terminal right away.
 
 ```
 python check.py 9
@@ -176,21 +176,21 @@ python check.py 9
 
 **In:** What is the difference between pub/sub and a stream?
 
-**Out:** Pub/sub delivers to whoever is connected at that moment and stores nothing. It suits things that only matter now, such as a live counter. A stream keeps its entries, so a reader that was away can catch up. If losing a message would be a problem, use the stream.
+**Out:** Pub/sub delivers to whoever is connected at that moment and doesn't store anything. That's fine for things that only matter right now, like a live counter. A stream keeps its entries, so a reader that was away can catch up. If losing a message would be a problem, I'd use the stream.
 
 ## Test yourself
 
 <details><summary>PUBLISH returned 0. Is that an error?</summary>
 
-No. Nobody was listening, and the message is gone.
+No, it just means nobody was listening. The message is gone.
 </details>
 
 <details><summary>PUBLISH returned 3. Have three clients read the message?</summary>
 
-The server has written it to three connections. A client may still be busy, or lose its connection before it reads.
+Not necessarily. The server has written it to three connections, but a client might still be busy, or it might lose its connection before it gets around to reading.
 </details>
 
-<details><summary>Why keep the channels of each client, when the server's table has everything?</summary>
+<details><summary>Why keep a set of channels for each client when the server's table has all of it?</summary>
 
-When a client leaves, you would have to look through every channel to find it. With its own set you know where to go.
+When a client leaves, you'd have to search every channel to find out where it was listening. With its own set, you know where to go.
 </details>

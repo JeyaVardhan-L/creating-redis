@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>13. Who are you? · Build Redis</title>
-<meta name="description" content="Ask clients for a password before doing what they say.">
+<meta name="description" content="Ask clients for a password before you do what they say.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/access.html">
 <meta property="og:title" content="13. Who are you? · Build Redis">
-<meta property="og:description" content="Ask clients for a password before doing what they say.">
+<meta property="og:description" content="Ask clients for a password before you do what they say.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/access.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,22 +26,22 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">13 &middot; Who are you?</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 13</span><h1>Who are you?</h1><p class="lede">Ask clients for a password before doing what they say.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 13</span><h1>Who are you?</h1><p class="lede">Ask clients for a password before you do what they say.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#one-door-before-everything-else">One door, before everything else</a></li><li><a href="#never-keep-the-password">Never keep the password</a></li><li><a href="#step-1-users-and-rules">Step 1: users and rules</a></li><li><a href="#step-2-log-in">Step 2: log in</a></li><li><a href="#step-3-manage-users">Step 3: manage users</a></li><li><a href="#step-4-connect-it">Step 4: connect it</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>Your server does whatever it is told, by anybody who can reach it. One day someone finds Nightowl’s port and sends <code>FLUSHALL</code>. It is a single word, and everything is gone.</p>
-<p>This chapter adds users and passwords. The code is short, because the hard part is already done: every command passes through one place.</p>
+<p>Your server will do anything, for anyone who can reach it. One day a stranger finds Nightowl’s port and sends <code>FLUSHALL</code>. That’s one word, and all your data is gone.</p>
+<p>In this chapter you’ll add users and passwords. There isn’t much code to write, because you already did the hard part: every command goes through one place.</p>
 <h2 id="one-door-before-everything-else">One door, before everything else</h2>
-<p>You could check the password inside each command. With sixty commands, one of them would be forgotten, and one is enough. So the check stands at the entrance, in the list from chapter 9.</p>
-<figure class="fig" id="doors"><span class="fig-label">FIG_026</span><div class="fig-body" data-fig="doors"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>The way in</b> Choose who is asking and what they send. Watch which door stops them, and read the error they get.</figcaption></figure>
-<p>Each connection has a user, or none yet. New connections become the user <code>default</code>. As long as that user needs no password, everybody is in, and that is how Redis starts.</p>
+<p>You could check for a login inside every command. But with sixty commands, you’d forget one eventually, and a stranger only needs one. So put the check at the entrance, in the list you made in chapter 9.</p>
+<figure class="fig" id="doors"><span class="fig-label">FIG_026</span><div class="fig-body" data-fig="doors"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>The way in</b> Choose who’s asking and what they send. You’ll see which door stops them and what error they get.</figcaption></figure>
+<p>Every connection has a user, or no user yet. New connections start out as the user <code>default</code>, and as long as that user doesn’t need a password, everyone’s in. That’s how Redis behaves when you first install it.</p>
 <h2 id="never-keep-the-password">Never keep the password</h2>
-<p>If someone copies your server’s memory or its settings, they should not find any passwords there. So store a <em>hash</em>, a number that is calculated from the password and cannot be turned back. When somebody logs in, calculate the hash of what they sent and compare.</p>
-<p>Redis uses SHA-256 for this. It is fast, and for passwords that is a weakness: whoever gets the hash can try billions of guesses a second. A website should use a slow function made for the job, such as Argon2 or scrypt. Redis checks passwords on its only thread, where a slow function would stop everybody, and so its manual recommends long random passwords.</p>
+<p>If someone gets hold of your server’s memory or its settings, they shouldn’t find any passwords in there. So store a <em>hash</em>, which is a number you can calculate from a password but can’t turn back into one. When somebody logs in, hash whatever they sent and compare the two.</p>
+<p>Redis uses SHA-256 for this, which is fast. For passwords that’s a bad thing, since anyone who steals the hash can try billions of guesses a second. A website should use a function that’s slow on purpose, such as Argon2 or scrypt. Redis can’t really do that, because it checks passwords on its only thread, and a slow function would hold up everybody. So its manual tells you to use long, random passwords.</p>
 <h2 id="step-1-users-and-rules"><span class="step">Step 1</span>Users and rules</h2>
-<p>A user is described by rules, small words that each change one thing:</p>
+<p>You describe a user with rules, little words that each change one thing:</p>
 <div class="table"><table><thead><tr><th scope="col">Rule</th><th scope="col">Effect</th></tr></thead><tbody><tr><td><code>on</code>, <code>off</code></td><td>May this user log in?</td></tr><tr><td><code>&gt;secret</code></td><td>Add a password</td></tr><tr><td><code>&lt;secret</code></td><td>Remove a password</td></tr><tr><td><code>nopass</code></td><td>Any password works</td></tr><tr><td><code>resetpass</code></td><td>Forget all passwords</td></tr></tbody></table></div>
-<p>A user can have several passwords. That lets you hand out a new one before you take away the old one.</p>
+<p>A user can have more than one password. It’s useful when you want to change one, because you can hand out the new password before you take the old one away.</p>
 <div class="excerpt"><header><span><b>access.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="access.py: New file"><code data-code><span class="tk-s">"""Users, passwords, and the check at the door."""</span>
 <span class="tk-k">import</span> copy
 <span class="tk-k">import</span> hashlib
@@ -83,8 +83,8 @@
                    <span class="tk-k">for</span> known <span class="tk-k">in</span> self.passwords]
         <span class="tk-k">return</span> self.enabled <span class="tk-k">and</span> (self.nopass <span class="tk-k">or</span> any(matches))
 </code></pre></div>
-<div class="trap"><p><strong>Trap.</strong> Adding a password must also switch <code>nopass</code> off. Otherwise the new password protects nothing, and whoever set it believes that it does.</p></div>
-<p><code>hmac.compare_digest</code> always takes the same time. An ordinary comparison stops at the first difference, and how long it took could tell an attacker how close a guess was.</p>
+<div class="trap"><p><strong>Trap.</strong> Adding a password also has to switch <code>nopass</code> off. If it doesn’t, the new password protects nothing, and whoever set it goes home thinking the server is safe.</p></div>
+<p>The comparison uses <code>hmac.compare_digest</code> because it always takes the same amount of time. An ordinary <code>==</code> stops at the first difference, and by timing it carefully, an attacker could learn how close a guess was.</p>
 <div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> access <span class="tk-k">import</span> User
 
 maya = User()
@@ -94,7 +94,7 @@ maya.apply(<span class="tk-s">b"on"</span>)
 <span class="tk-k">assert</span> maya.accepts(<span class="tk-s">b"one"</span>) <span class="tk-k">and</span> <span class="tk-k">not</span> maya.accepts(<span class="tk-s">b"two"</span>)
 </code></pre></div>
 <h2 id="step-2-log-in"><span class="step">Step 2</span>Log in</h2>
-<p>“No such user” and “wrong password” get the same answer. Otherwise a stranger could find out which names exist.</p>
+<p>“No such user” and “wrong password” get the same answer. If they didn’t, a stranger could use the difference to find out which names exist.</p>
 <div class="excerpt"><header><span><b>access.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="access.py: Add to the end"><code data-code><span class="tk-k">def</span> first_users(password):
     <span class="tk-s">"""The user that every new connection starts as."""</span>
     default = User()
@@ -123,9 +123,9 @@ maya.apply(<span class="tk-s">b"on"</span>)
 
 CHECKS.insert(0, must_log_in)       <span class="tk-c"># before all the other doors</span>
 </code></pre></div>
-<p><code>insert(0, ...)</code> puts this check in front of the others. A stranger should not even learn whether this server is a replica.</p>
+<p><code>insert(0, ...)</code> puts this check ahead of the others. Someone who hasn’t logged in shouldn’t even be able to find out whether this server is a replica.</p>
 <h2 id="step-3-manage-users"><span class="step">Step 3</span>Manage users</h2>
-<p><code>ACL SETUSER</code> gets several rules at once, and one of them may be wrong. Apply them to a copy, and store the copy only if all of them worked. It is the rule from chapter 4 again: check first, then change.</p>
+<p><code>ACL SETUSER</code> can get several rules at once, and one of them might be wrong. So apply them to a copy, and only keep the copy if every rule worked. It’s the same habit as in chapter 4, where you checked everything before you changed anything.</p>
 <div class="excerpt"><header><span><b>access.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="access.py: Add to the end"><code data-code>@command(<span class="tk-s">"ACL"</span>, 1, MANY)
 <span class="tk-k">def</span> acl(server, session, action, *words):
     action = action.upper()
@@ -159,7 +159,7 @@ CHECKS.insert(0, must_log_in)       <span class="tk-c"># before all the other do
         ...
 </span><code data-code>        self.users = access.first_users(options.requirepass)
 </code></pre></div>
-<p>A new connection is let in as <code>default</code> if that user needs no password:</p>
+<p>If the user <code>default</code> doesn’t need a password, a new connection is logged in as <code>default</code> right away:</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Connection.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Connection.__init__"><span class="ctx">class Connection(asyncio.Protocol):
     def __init__(self, server):
         ...
@@ -187,19 +187,19 @@ OK
 </code></pre></div>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 13
 </code></pre></div>
-<p>If all thirteen lines say <code>pass</code>, you have built a server that speaks the language of Redis and survives a crash. You know every line of it, and why it is there.</p>
-<div class="trap"><p><strong>Trap.</strong> Passwords travel as plain text. Anyone on the network path can read them. Your server listens on <code>127.0.0.1</code>, where only programs on the same computer can reach it. Keep it that way.</p></div>
+<p>If you see thirteen lines that say <code>pass</code>, you’re done. You’ve built a server that speaks the language of Redis and survives a crash, and you know why every part of it is there. Go and show it to somebody.</p>
+<div class="trap"><p><strong>Trap.</strong> Passwords are sent as plain text, so anyone who can listen in on the network can read them. Your server only listens on <code>127.0.0.1</code>, where nothing but the programs on your own computer can reach it. Keep it that way.</p></div>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">Why does Redis check passwords with a fast hash, when everyone says to use a slow one?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Because the check happens on the thread that serves everybody. A function that takes 100 milliseconds would stop all clients for that time at each login, and a stranger could use that to block the server. The price is that a stolen hash can be attacked quickly, so the password has to be long and random.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">Why does Redis check passwords with a fast hash, when everyone says to use a slow one?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Because the check runs on the same thread that serves everybody. If it took 100 milliseconds, all clients would be stuck for that long at every login, and a stranger could block the server just by trying to log in over and over. The price is that a stolen hash can be attacked quickly, so the password has to be long and random.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
 <details><summary>You set a password. Do clients that are already connected have to log in?</summary>
-<p>No. They keep the user they had. To force them out you would have to close their connections.</p>
+<p>No, they keep the user they had. To get rid of them, you’d have to close their connections.</p>
 </details>
 <details><summary>Someone steals the hashes. Can they log in with them?</summary>
-<p>Not directly. The server hashes whatever is sent, so sending a hash does not match. They can guess passwords on their own computer until one gives the same hash.</p>
+<p>Not directly. The server hashes whatever it’s sent, so a hash of a hash won’t match. What they can do is guess passwords on their own computer until one of them gives the same hash.</p>
 </details>
 <details><summary>A replica follows a master that has a password. What happens?</summary>
-<p>Its <code>PING</code> is answered with <code>NOAUTH</code>, and it reports that it lost the master. Real Redis has the option <code>masterauth</code> for this. With the greeting list from chapter 12, it is one more line. Try it.</p>
+<p>Its <code>PING</code> gets the answer <code>NOAUTH</code>, and it reports that it lost the master. Real Redis has an option for this, <code>masterauth</code>. With the list of greetings from chapter 12, it’s only one more line, so give it a try.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 13</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="13_access" hidden>Mark as done</button></div>
 </div>

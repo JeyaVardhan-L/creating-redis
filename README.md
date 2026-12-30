@@ -1,10 +1,10 @@
 # Build Redis from an empty file
 
-A step by step guide in 13 chapters. You start with an empty file and end with a server that speaks the language of Redis, survives a crash and keeps a copy of itself on a second machine.
+This is a step by step guide in 13 chapters. You start with an empty file, and by the end you have a server that speaks the language of Redis, gets through a crash and keeps a copy of itself on a second machine.
 
 **Read it here: https://jeyavardhan-l.github.io/creating-redis/**
 
-Every chapter starts with a problem, explains the idea with figures you can play with, and gives you all the code in small steps. Then a program checks your server over a real network connection and tells you what is still wrong.
+Each chapter starts with something going wrong at a small ticket shop. You get the idea behind the fix, figures you can play with, and all the code in small steps. When you're done, a program connects to your server and tells you what's still wrong with it.
 
 ## Start
 
@@ -16,7 +16,7 @@ cd creating-redis
 python check.py 1
 ```
 
-The check fails, because you have not written anything yet. Open [the first pages](https://jeyavardhan-l.github.io/creating-redis/start.html) and follow the steps. Your code goes into `workspace/`.
+It fails, because you haven't written anything yet. Open [the first pages](https://jeyavardhan-l.github.io/creating-redis/start.html) and follow the steps. Your code goes into `workspace/`.
 
 | Command | What it does |
 |---|---|
@@ -32,21 +32,21 @@ python check.py 1 --server "node workspace/main.js"
 
 ## Chapters
 
-| | Chapter | In one sentence |
+| | Chapter | What you do |
 |---|---|---|
-| 1 | [The first conversation](lessons/01_protocol.md) | Two programs, one connection. Teach yours to hear a command and answer it. |
-| 2 | [Remember and forget](lessons/02_strings.md) | Store values under names, count with them, and let them disappear on time. |
-| 3 | [Wait for work](lessons/03_lists.md) | Add a queue, and let a client sleep until there is something in it. |
-| 4 | [Who is on top](lessons/04_sorted_sets.md) | Keep names in order of a number, and find anyone's place at once. |
-| 5 | [Concerts near me](lessons/05_geo.md) | Turn a place on the map into one number, so the sorted set can hold it. |
-| 6 | [A million yes or no answers](lessons/06_bits.md) | Use single bits to remember who was here, in very little memory. |
-| 7 | [A log everyone can read](lessons/07_streams.md) | Keep events in order, and let many readers follow at their own speed. |
-| 8 | [The last ticket](lessons/08_transactions.md) | Run several commands as one step, and notice when somebody was faster. |
-| 9 | [Everyone who is listening](lessons/09_pubsub.md) | Send a message to all clients that want it, right now. |
-| 10 | [Survive a crash](lessons/10_append_log.md) | Write down every change, so that the data comes back after a restart. |
-| 11 | [A photograph of everything](lessons/11_snapshots.md) | Save the whole dataset in one compact file, and read it back. |
+| 1 | [The first conversation](lessons/01_protocol.md) | Get two programs talking, and teach yours to understand a command and answer it. |
+| 2 | [Remember and forget](lessons/02_strings.md) | Store values under names, count with them, and have them disappear on time. |
+| 3 | [Wait for work](lessons/03_lists.md) | Add a queue, and let a client sleep until there's something in it. |
+| 4 | [Who is on top](lessons/04_sorted_sets.md) | Keep names in order of a number, and look up anyone's place straight away. |
+| 5 | [Concerts near me](lessons/05_geo.md) | Turn a place on the map into a single number, so your sorted set can store it. |
+| 6 | [A million yes or no answers](lessons/06_bits.md) | Remember who was here today, using a single bit per person. |
+| 7 | [A log everyone can read](lessons/07_streams.md) | Keep events in order, and let any number of readers follow at their own speed. |
+| 8 | [The last ticket](lessons/08_transactions.md) | Run several commands as one step, and notice when somebody else got there first. |
+| 9 | [Everyone who is listening](lessons/09_pubsub.md) | Send a message to every client that wants it, the moment it happens. |
+| 10 | [Survive a crash](lessons/10_append_log.md) | Write down every change, so your data is still there after a restart. |
+| 11 | [A photograph of everything](lessons/11_snapshots.md) | Save all your data in one compact file, and read it back in. |
 | 12 | [A second server](lessons/12_replication.md) | Keep a copy on another machine that follows every change. |
-| 13 | [Who are you?](lessons/13_access.md) | Ask clients for a password before doing what they say. |
+| 13 | [Who are you?](lessons/13_access.md) | Ask clients for a password before you do what they say. |
 
 Follow them in order. Each one adds to the code of the one before.
 
@@ -87,7 +87,7 @@ Code blocks in the lessons say where they go, for example `python add server.py`
 
 ## What it leaves out
 
-This is for learning. Do not put real data in it. Hashes, plain sets, scripting, clustering, stream consumer groups, pattern subscriptions, RESP3 and per-command permissions are not implemented. It reads RDB files that hold strings and the older plain list and sorted set layouts. Recent Redis versions write lists and sorted sets in packed layouts, and it refuses those files with an error.
+This is for learning, so please don't put real data in it. Hashes, plain sets, scripting, clustering, stream consumer groups, pattern subscriptions, RESP3 and per-command permissions are not implemented. It reads RDB files that hold strings and the older plain list and sorted set layouts. Recent Redis versions write lists and sorted sets in packed layouts, and it refuses those files with an error.
 
 The tests describe Redis's behaviour as its public documentation gives it. They have not been run against a real Redis server.
 

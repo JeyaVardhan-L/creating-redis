@@ -1,20 +1,20 @@
 # 6. A million yes or no answers
 
-Use single bits to remember who was here, in very little memory.
+Remember who was here today, using a single bit per person.
 
-Nightowl wants to know how many different people visited today. Storing a list of names works, but a million names take a lot of room for a question with only two answers per person: was here, or was not.
+Nightowl wants to know how many different people visited today. You could keep a list of names, but a million names take up a lot of room when all you want to know about each person is whether they came or not.
 
-Every user already has a number. So take a long row of bits, all 0, and when user 42 visits, set bit 42 to 1. A million users fit in 125 kilobytes.
+Every user already has a number. So imagine a long row of bits that all start at 0, and when user 42 drops by, you set bit 42 to 1. A million users fit into 125 kilobytes this way, which is less than most photos on your phone.
 
 ## Finding one bit
 
-Memory is handed out in bytes, and a byte has eight bits. So two small sums lead you to the right one: divide by 8 to find the byte, and the rest tells you the place inside it.
+Computers hand out memory in bytes, and there are eight bits in a byte. To find a bit, divide its number by 8. The result tells you which byte it's in, and the remainder tells you the place inside that byte.
 
-[Figure: Eight bits to a byte](https://jeyavardhan-l.github.io/creating-redis/bits.html#bitgrid) Click bits to switch them. The sums below show how the server finds the one you clicked, and the last line shows the same bytes as text.
+[Figure: Eight bits to a byte](https://jeyavardhan-l.github.io/creating-redis/bits.html#bitgrid) Click the bits to switch them on and off. Underneath you'll see how the server finds the one you clicked, and what the same bytes look like as text.
 
-Redis counts bits from the left. Bit 0 is the first bit of the first byte, the one that is worth 128. To touch just one bit, you use a *mask*: a byte in which only that bit is 1.
+Redis counts bits from the left, so bit 0 is the first bit of the first byte, the one that's worth 128. To change one bit without disturbing its neighbours, you use a *mask*, which is a byte where only that bit is 1.
 
-There is no new kind of value here. A bitmap is an ordinary string, and `GET` works on it.
+You don't need a new kind of value for any of this. A bitmap is a plain string, and `GET` works on it.
 
 ## Step 1: set and read
 
@@ -61,15 +61,15 @@ def getbit(server, session, key, offset):
     return 1 if data[offset // 8] & (128 >> offset % 8) else 0
 ```
 
-`|` with the mask switches a bit on and leaves the other seven alone. `&` with the reversed mask switches it off.
+Using `|` with the mask switches a bit on and leaves the other seven alone. Using `&` with the mask flipped around switches it off.
 
-> **Trap.** One `SETBIT` with offset 4,000,000,000 creates a value of 500 MB, because the string has to reach that far. Bitmaps suit numbers that are close together.
+> **Trap.** A single `SETBIT` with offset 4,000,000,000 creates a 500 MB value, because the string has to be long enough to reach that bit. Bitmaps are great when your numbers sit close together, and terrible when they don't.
 
 ## Step 2: count
 
-How many people came today? Count the ones. Python can treat the whole string as a single huge number and count its bits in one go, which is far quicker than a loop.
+To find out how many people came, count the ones. You could loop over the bytes, but Python can treat the whole string as one gigantic number and count its bits in one go, which is much faster.
 
-The range counts bytes, unless the client adds `BIT`.
+A range is counted in bytes, unless the client adds `BIT`.
 
 ```python add bits.py
 @command("BITCOUNT", 1, 4)
@@ -90,15 +90,15 @@ def bitcount(server, session, key, *options):
     return number.bit_count()
 ```
 
-The last sum cuts out a window: move the number right until the window's end is at the edge, then keep only as many bits as the window is wide.
+That last calculation cuts out a window. It shifts the number to the right until the end of the window lines up with the edge, and then keeps only as many bits as the window is wide.
 
 ## Step 3: combine days
 
-"Who came on both days?" is a question about two bitmaps. Put one above the other and look at each column.
+Suppose you want to know who came on both days. Put the two bitmaps on top of each other and go through them column by column.
 
-[Figure: Two days, one answer](https://jeyavardhan-l.github.io/creating-redis/bits.html#combine) Switch between AND, OR and XOR, and read the question that each one answers. Click a bit to change it.
+[Figure: Two days, one answer](https://jeyavardhan-l.github.io/creating-redis/bits.html#combine) Switch between AND, OR and XOR and see which question each of them answers. You can click a bit to change it.
 
-If one value is shorter, act as if zeros followed it.
+If one of the values is shorter, pretend there are zeros after it.
 
 ```python add bits.py
 @command("BITOP", 3, MANY, writes=True)
@@ -148,7 +148,7 @@ python talk.py
 "h"
 ```
 
-The letter `h` is 01101000 in bits. Bits 1, 2 and 4 are set, and that is all a letter is.
+You marked users 1, 2 and 4 and ended up with the letter `h`. That's because `h` is stored as 01101000, with bits 1, 2 and 4 switched on.
 
 ```
 python check.py 6
@@ -158,21 +158,21 @@ python check.py 6
 
 **In:** How would you count the daily visitors of a site with ten million users?
 
-**Out:** Give every user a number and keep one bitmap per day. A visit sets one bit. Ten million bits are 1.25 MB, and counting the ones gives the number of visitors. Combining two days with AND shows who came back, and nobody is counted twice, because a bit that is already 1 stays 1.
+**Out:** I'd give every user a number and keep one bitmap per day. A visit sets one bit, ten million bits are 1.25 MB, and counting the ones gives the number of visitors. Combining two days with AND shows who came back. Nobody gets counted twice either, because setting a bit that's already 1 doesn't change anything.
 
 ## Test yourself
 
 <details><summary>How much memory does it take to mark only user 80,000,000?</summary>
 
-10 MB. The value has to reach that far, and everything before it is zeros. For a few scattered users, a list of numbers would be smaller.
+10 MB, nearly all of it zeros, because the value has to reach that far. If you only have a few scattered users, a plain list of numbers would be smaller.
 </details>
 
-<details><summary>SETBIT k 7 0 on a missing key: does it create the key?</summary>
+<details><summary>Does SETBIT k 7 0 create the key if it's missing?</summary>
 
-Yes. The value grows to include bit 7, so you get one byte of zeros.
+Yes. The value grows until it includes bit 7, so you get one byte of zeros.
 </details>
 
-<details><summary>What could you build with SETBIT and GETBIT?</summary>
+<details><summary>What else could you build with SETBIT and GETBIT?</summary>
 
-A *Bloom filter*. It answers "have I seen this before?" with very little memory. It is sometimes wrong when it says yes, and never when it says no.
+Have a look at *Bloom filters*. They answer "have I seen this before?" with very little memory. When one says no, you can trust it. When it says yes, it's occasionally wrong.
 </details>

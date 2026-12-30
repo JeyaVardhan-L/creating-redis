@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>1. The first conversation · Build Redis</title>
-<meta name="description" content="Two programs, one connection. Teach yours to hear a command and answer it.">
+<meta name="description" content="Get two programs talking, and teach yours to understand a command and answer it.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/protocol.html">
 <meta property="og:title" content="1. The first conversation · Build Redis">
-<meta property="og:description" content="Two programs, one connection. Teach yours to hear a command and answer it.">
+<meta property="og:description" content="Get two programs talking, and teach yours to understand a command and answer it.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/protocol.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,23 +26,23 @@
 <div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
 <div class="divider">01 &middot; The first conversation</div>
 <article>
-<header class="chapter-head"><span class="num">CHAPTER 01</span><h1>The first conversation</h1><p class="lede">Two programs, one connection. Teach yours to hear a command and answer it.</p></header>
+<header class="chapter-head"><span class="num">CHAPTER 01</span><h1>The first conversation</h1><p class="lede">Get two programs talking, and teach yours to understand a command and answer it.</p></header>
 <div class="prose">
 <details class="jump"><summary>On this page</summary><ol><li><a href="#the-pipe-has-no-message-borders">The pipe has no message borders</a></li><li><a href="#redis-announces-every-size">Redis announces every size</a></li><li><a href="#step-1-turn-values-into-bytes">Step 1: turn values into bytes</a></li><li><a href="#step-2-find-one-whole-command">Step 2: find one whole command</a></li><li><a href="#step-3-a-table-of-commands">Step 3: a table of commands</a></li><li><a href="#step-4-one-thread-many-clients">Step 4: one thread, many clients</a></li><li><a href="#step-5-start-it">Step 5: start it</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
-<p>Meet Nightowl, a small site that sells concert tickets. Its web pages are fast to write and slow to serve, because every visit asks the database the same questions. Nightowl wants a second program that keeps answers in memory and hands them back at once. That program is what you will build, and in thirteen chapters it will speak the same language as Redis.</p>
-<p>First the two programs have to talk. The web server is the <em>client</em>: it asks. Your program is the <em>server</em>: it waits for questions and answers them. They are joined by a TCP connection, which works like a pipe. Bytes go in at one end and come out at the other in the same order.</p>
+<p>Nightowl is a small site that sells concert tickets, and it has a problem you’ve probably seen before: every time someone opens a page, the site asks its database the same questions all over again. The answers hardly ever change, but the visitor waits for them anyway. What Nightowl would like is a second program that remembers the answers and hands them back straight away. You’re going to write that program, and by chapter 13 it will speak the same language as Redis.</p>
+<p>Before it can remember anything, though, it has to be able to talk. The website’s program is the <em>client</em>, which just means it’s the one asking. Yours is the <em>server</em>, the one that sits there waiting for questions. Between them runs a TCP connection, and you can picture it as a pipe: bytes go in at one end and come out at the other in the same order.</p>
 <h2 id="the-pipe-has-no-message-borders">The pipe has no message borders</h2>
-<p>Here is the surprise that every network program has to deal with. TCP keeps the order of your bytes, and it does not keep your messages apart. If the client sends two commands, you may receive both in one read, or one and a half.</p>
-<figure class="fig" id="cut"><span class="fig-label">FIG_002</span><div class="fig-body" data-fig="cut"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Where does a message end?</b> Move the slider to choose where the network cuts the bytes. Then press Deliver twice and watch what your program can do after each part.</figcaption></figure>
-<p>So the server needs two things: a <em>buffer</em>, which keeps the bytes that have arrived so far, and a rule that says when a whole command is in it. That rule is called <em>framing</em>.</p>
+<p>This catches almost everyone the first time they write a network program. TCP promises to keep your bytes in order, but it has no idea what a “message” is. If the client sends two commands, you might get both in one read. You might also get one and a half, and the missing half a moment later.</p>
+<figure class="fig" id="cut"><span class="fig-label">FIG_002</span><div class="fig-body" data-fig="cut"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Where does a message end?</b> Use the slider to pick where the network cuts the bytes. Then press Deliver twice and see what your program can do with each part.</figcaption></figure>
+<p>So you’ll need somewhere to keep the bytes that have arrived so far, which is called a <em>buffer</em>, and some way to tell when there’s a whole command in it. Working out where one message stops and the next begins is known as <em>framing</em>.</p>
 <h2 id="redis-announces-every-size">Redis announces every size</h2>
-<p>You could end each message with a special character. Then no value could ever contain that character. Redis does something better: it says how long each piece is before sending it. The language is called RESP.</p>
-<figure class="fig" id="bytes"><span class="fig-label">FIG_003</span><div class="fig-body" data-fig="bytes"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>A command as bytes</b> Type any command. Each card is one piece of what goes down the pipe, with the reason it is there.</figcaption></figure>
-<p><code>\r\n</code> is how text shows two bytes, <em>carriage return</em> and <em>line feed</em>. It ends every line of RESP. The first byte of a line tells you what follows:</p>
+<p>You could end each message with a special character, and plenty of protocols do. The trouble is that no value could ever contain that character. Redis gets around this by saying how long each piece is before sending it. Its language is called RESP, and it’s simple enough to read by eye.</p>
+<figure class="fig" id="bytes"><span class="fig-label">FIG_003</span><div class="fig-body" data-fig="bytes"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>A command as bytes</b> Type any command you like. Each card is one piece of what goes down the pipe, with a note on why it’s there.</figcaption></figure>
+<p>The <code>\r\n</code> you see everywhere stands for two bytes, <em>carriage return</em> and <em>line feed</em>, a pair that goes back to the days of typewriters. Every line of RESP ends with it. The first byte of a line tells you what’s coming:</p>
 <div class="table"><table><thead><tr><th scope="col">First byte</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody><tr><td><code>*</code></td><td>A list, with its item count</td><td><code>*2\r\n</code> then two values</td></tr><tr><td><code>$</code></td><td>Bytes, with their length</td><td><code>$3\r\nabc\r\n</code></td></tr><tr><td><code>+</code></td><td>A short status</td><td><code>+PONG\r\n</code></td></tr><tr><td><code>:</code></td><td>A whole number</td><td><code>:42\r\n</code></td></tr><tr><td><code>-</code></td><td>An error</td><td><code>-ERR no such thing\r\n</code></td></tr></tbody></table></div>
-<p>Commands always arrive as a list of <code>$</code> values. A length of <code>-1</code> means “nothing here”: <code>$-1\r\n</code> is a missing value.</p>
+<p>Commands always arrive as a list of <code>$</code> values. There’s one odd case to know about: a length of <code>-1</code> means “nothing here”, so <code>$-1\r\n</code> is a missing value.</p>
 <h2 id="step-1-turn-values-into-bytes"><span class="step">Step 1</span>Turn values into bytes</h2>
-<p>Work in the <code>workspace</code> folder. Begin with replies, because writing is easier than reading. Two small classes keep a status and an error apart from ordinary text.</p>
+<p>Everything you write goes in the <code>workspace</code> folder. We’ll start with replies, since writing RESP is easier than reading it. The two small classes at the top are there so that a status like <code>OK</code> or an error can’t be mixed up with ordinary text.</p>
 <div class="excerpt"><header><span><b>resp.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="resp.py: New file"><code data-code><span class="tk-s">"""RESP, the language Redis clients speak."""</span>
 
 MAX_ITEMS = 1024 * 1024            <span class="tk-c"># values in one command</span>
@@ -87,9 +87,9 @@ NO_REPLY = object()                <span class="tk-c"># send nothing at all</spa
         <span class="tk-k">return</span> <span class="tk-s">b"$%d\r\n%s\r\n"</span> % (len(value), value)
     <span class="tk-k">return</span> <span class="tk-s">b"*%d\r\n"</span> % len(value) + <span class="tk-s">b""</span>.join(encode(v) <span class="tk-k">for</span> v <span class="tk-k">in</span> value)
 </code></pre></div>
-<p>The last line handles lists. It calls <code>encode</code> on each item, so lists inside lists work without extra code.</p>
+<p>The last line deals with lists by calling <code>encode</code> on each item, which means a list inside a list works too and you didn’t have to do anything for it.</p>
 <h2 id="step-2-find-one-whole-command"><span class="step">Step 2</span>Find one whole command</h2>
-<p>The reader looks at the buffer and gives one of two answers: “here is a command, and it ends at byte 21”, or “it has not all arrived yet”. The second answer is <code>None</code>. It is normal and happens all the time.</p>
+<p>Now the reading. Your reader looks at the buffer and says either “here’s a command, and it ends at byte 21” or “I don’t have all of it yet”. For the second case it returns <code>None</code>. That isn’t an error, it’s going to happen constantly.</p>
 <div class="excerpt"><header><span><b>resp.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="resp.py: Add to the end"><code data-code><span class="tk-k">def</span> read_number(buffer, at, limit):
     <span class="tk-s">"""The number on this line, and where the next line starts."""</span>
     end = buffer.find(<span class="tk-s">b"\r\n"</span>, at)
@@ -139,8 +139,8 @@ NO_REPLY = object()                <span class="tk-c"># send nothing at all</spa
         <span class="tk-k">return</span> <span class="tk-k">None</span>
     <span class="tk-k">return</span> bytes(buffer[at:end]).split(), end + 1
 </code></pre></div>
-<p>Two details matter here. The reader uses the announced size and never searches the value for <code>\r\n</code>, so a value may contain anything. And it refuses sizes above a limit, because otherwise one client could ask you to wait for more bytes than your computer can hold.</p>
-<p>Now test it at every possible cut. This loop is worth more than a dozen examples chosen by hand. Save it as <code>try.py</code> in <code>workspace</code> and run it. If it prints nothing, everything is right.</p>
+<p>Notice that the reader takes exactly as many bytes as were announced and never goes looking for <code>\r\n</code> inside a value, so a value can contain anything at all. It also refuses sizes above a limit. Without that, a single client could announce more bytes than your computer can hold and leave you waiting for them.</p>
+<p>Time to test it, by cutting a message at every possible point. This little loop finds more bugs than a dozen examples you’d come up with yourself. Save it as <code>try.py</code> in <code>workspace</code> and run it. If it prints nothing, you’re good.</p>
 <div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> resp <span class="tk-k">import</span> take_command
 
 whole = <span class="tk-s">b"*2\r\n$4\r\nECHO\r\n$2\r\nhi\r\n"</span>
@@ -149,7 +149,7 @@ whole = <span class="tk-s">b"*2\r\n$4\r\nECHO\r\n$2\r\nhi\r\n"</span>
 <span class="tk-k">assert</span> take_command(whole) == ([<span class="tk-s">b"ECHO"</span>, <span class="tk-s">b"hi"</span>], len(whole))
 </code></pre></div>
 <h2 id="step-3-a-table-of-commands"><span class="step">Step 3</span>A table of commands</h2>
-<p>By the last chapter there will be about sixty commands. A long chain of <code>if</code> would hurt, so keep a dictionary from name to function. The <code>@command</code> line above a function puts it in that dictionary, together with how many words it accepts.</p>
+<p>You’ll have about sixty commands by the last chapter, and nobody wants to read an <code>if</code> chain that long. Keep a dictionary that goes from a command’s name to its function. Writing <code>@command</code> above a function puts it in there, along with how many words it accepts.</p>
 <div class="excerpt"><header><span><b>commands.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="commands.py: New file"><code data-code><span class="tk-s">"""The table of commands. Every chapter adds to it."""</span>
 
 COMMANDS = {}
@@ -172,7 +172,7 @@ MANY = 1_000_000
         <span class="tk-k">return</span> function
     <span class="tk-k">return</span> register
 </code></pre></div>
-<p>The first commands are the simplest ones Redis has. <code>PING</code> asks “are you there?” and <code>ECHO</code> repeats what you say.</p>
+<p>The first two commands are about as simple as Redis gets. <code>PING</code> asks if you’re there, and <code>ECHO</code> says back whatever you sent.</p>
 <div class="excerpt"><header><span><b>basic.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="basic.py: New file"><code data-code><span class="tk-s">"""Commands that do not touch any data."""</span>
 <span class="tk-k">from</span> commands <span class="tk-k">import</span> MANY, command
 <span class="tk-k">from</span> resp <span class="tk-k">import</span> NO_REPLY, OK, Status
@@ -200,10 +200,10 @@ MANY = 1_000_000
     <span class="tk-k">return</span> []                       <span class="tk-c"># redis-cli asks for this at startup</span>
 </code></pre></div>
 <h2 id="step-4-one-thread-many-clients"><span class="step">Step 4</span>One thread, many clients</h2>
-<p>Nightowl has several web servers, so several clients will be connected at once. Must each have its own thread? Redis says no. One thread asks the operating system “which connections have something for me?”, handles those, and asks again. This is an <em>event loop</em>.</p>
-<figure class="fig" id="loop"><span class="fig-label">FIG_004</span><div class="fig-body" data-fig="loop"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>One thread serves everyone</b> Watch the loop take one command at a time. Then turn on the slow command and see who has to wait.</figcaption></figure>
-<p>Because only one command runs at any moment, no command ever sees another one half finished. You will lean on that in chapters 3 and 8. The price is in the figure: a slow command holds up everybody.</p>
-<p>Python’s <code>asyncio</code> gives you the loop. You write a class with one object per client, and <code>data_received</code> is called whenever bytes arrive.</p>
+<p>Nightowl runs several web servers, so you’ll have several clients connected at the same time. You might expect to need a thread for each one, but Redis runs its commands on a single thread. That thread asks the operating system which connections have something to say, deals with those, and then asks again. This is an <em>event loop</em>.</p>
+<figure class="fig" id="loop"><span class="fig-label">FIG_004</span><div class="fig-body" data-fig="loop"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>One thread serves everyone</b> Press Run and watch the loop take one command at a time. Then switch on the slow command and see who ends up waiting.</figcaption></figure>
+<p>Since only one command runs at a time, no command can ever catch another one halfway through its work. You’ll be glad of that in chapters 3 and 8. The downside is the one you saw in the figure: if a command is slow, everybody waits for it.</p>
+<p>Python’s <code>asyncio</code> already has the loop. You write a class, <code>asyncio</code> makes one object of it per client, and it calls <code>data_received</code> whenever bytes come in.</p>
 <div class="excerpt"><header><span><b>server.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: New file"><code data-code><span class="tk-s">"""The server: connections on one side, commands on the other."""</span>
 <span class="tk-k">import</span> asyncio
 
@@ -294,9 +294,9 @@ MANY = 1_000_000
         print(<span class="tk-s">f"</span><span class="tk-s">Ready on port </span>{self.options.port}<span class="tk-s">"</span>, flush=<span class="tk-k">True</span>)
         <span class="tk-k">await</span> listener.serve_forever()
 </code></pre></div>
-<p>Look at the <code>while</code> in <code>pump</code>. It is the reason one packet with 500 commands works: the server goes on until <code>take_command</code> says that nothing whole is left.</p>
+<p>Have a look at the <code>while</code> in <code>pump</code>. When a client packs 500 commands into one packet, that loop is why they all get answered: it keeps going until <code>take_command</code> says there’s nothing whole left.</p>
 <h2 id="step-5-start-it"><span class="step">Step 5</span>Start it</h2>
-<p>Replace everything in <code>main.py</code>:</p>
+<p>Replace everything in <code>main.py</code> with this:</p>
 <div class="excerpt"><header><span><b>main.py</b> <span class="do">Replace the whole file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Replace the whole file"><code data-code><span class="tk-s">"""Starts the server: python main.py --port 6379"""</span>
 <span class="tk-k">import</span> argparse
 <span class="tk-k">import</span> asyncio
@@ -319,12 +319,12 @@ MANY = 1_000_000
     <span class="tk-k">except</span> KeyboardInterrupt:
         <span class="tk-k">pass</span>
 </code></pre></div>
-<p><code>import basic</code> looks unused. It is there so that the file runs once and its commands enter the table.</p>
+<p>Your editor may tell you that <code>import basic</code> is unused. Leave it in. Importing the file is what runs it, and running it is what puts its commands into the table.</p>
 <h2 id="see-it-work">See it work</h2>
 <p>Start your server in one terminal, from the course folder:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python workspace/main.py
 </code></pre></div>
-<p>Open a second terminal and talk to it:</p>
+<p>Then open a second terminal and say hello:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
 6379&gt; PING
 PONG
@@ -333,21 +333,21 @@ PONG
 6379&gt; SING
 (error) ERR unknown command 'SING'
 </code></pre></div>
-<p>Then let the checker try the difficult cases, such as commands that arrive one byte at a time:</p>
+<p>You’ve got a working server. Now let the checker be mean to it, for example by sending a command one byte at a time:</p>
 <div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 1
 </code></pre></div>
-<div class="trap"><p><strong>Trap.</strong> Handling one command per read works when you test by hand and fails under load. If <code>test_many_commands_in_one_packet</code> fails, look at the loop in <code>pump</code>.</p></div>
+<div class="trap"><p><strong>Trap.</strong> If you handle only one command per read, everything looks fine while you test by hand, and then it breaks as soon as there’s real traffic. When <code>test_many_commands_in_one_packet</code> fails, the loop in <code>pump</code> is the place to look.</p></div>
 <h2 id="say-it-out-loud">Say it out loud</h2>
-<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How does a server know where one command ends and the next begins?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">The protocol says so. In RESP every command starts with the number of values, and every value starts with its length in bytes. The server keeps arriving bytes in a buffer and takes a command out only when all the announced bytes are there. One read may hold half a command or fifty of them.</div></div></div>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How does a server know where one command ends and the next begins?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">The protocol tells it. In RESP, a command starts with how many values it has, and each value starts with its length in bytes. The server collects whatever arrives in a buffer and only takes a command out once all the announced bytes are there. A single read might bring half a command, or fifty of them.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
-<details><summary>Why not split the input on line breaks?</summary>
-<p>A value may contain <code>\r\n</code> itself, and splitting would cut it in two. The announced length says exactly how many bytes to take, whatever they are.</p>
+<details><summary>Why not just split the input on line breaks?</summary>
+<p>Because a value is allowed to contain <code>\r\n</code>, and then you’d cut it in two. With the length announced up front, you know exactly how many bytes to take and don’t care what they are.</p>
 </details>
-<details><summary>A client sends 500 commands without waiting. What does it gain?</summary>
-<p>It pays for one trip across the network instead of 500. The server answers all of them in order. This is called pipelining.</p>
+<details><summary>A client sends 500 commands without waiting for replies. What does it gain?</summary>
+<p>It pays for one trip across the network instead of 500, and the server still answers everything in order. This is called pipelining.</p>
 </details>
 <details><summary>Why close the connection after invalid bytes?</summary>
-<p>Once framing is lost you cannot know where the next command starts. Guessing could run part of a value as a command.</p>
+<p>Once you’ve lost your place, there’s no way to tell where the next command starts. If you guess wrong, you could end up running part of somebody’s value as a command.</p>
 </details>
 <div class="done"><p>Does <code>python check.py 1</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="01_protocol" hidden>Mark as done</button></div>
 </div>

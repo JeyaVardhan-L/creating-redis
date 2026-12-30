@@ -13,34 +13,34 @@
     wide: { columns: "repeat(4, minmax(0, 1fr))", areas: ["client conn doors command", ". . hub store", ". notes log copy"], gap: "42px 62px" },
     narrow: { columns: "repeat(6, minmax(0, 1fr))", areas: ["client client client conn conn conn", "command command command doors doors doors", "store store store store store store", "hub hub hub hub hub hub", "notes notes log log copy copy"], gap: "34px 14px" },
     scripts: [[
-      { say: "A client wants to store a number for one minute: <b>SET stock 12 EX 60</b>." },
-      { go: [["client", "conn", "SET stock 12 EX 60"]], on: ["conn"], say: "The bytes arrive, perhaps in pieces. They wait in the buffer until a whole command is there. <code>Connection.pump</code>" },
-      { go: [["conn", "doors", "SET ..."]], on: ["doors"], say: "Does the command exist? Is this client logged in? May this server write? Any \"no\" ends the trip here. <code>Server.refuse</code>" },
-      { go: [["doors", "command", "SET ..."]], on: ["command"], say: "The command turns \"60 seconds\" into a clock time, because that means the same tomorrow. <code>set_value</code>" },
-      { go: [["command", "store", "stock = 12"]], on: ["store"], say: "The store keeps the value and its deadline. It is the only door to the data. <code>Store.put</code>" },
-      { go: [["store", "hub", "changed!"]], on: ["hub", "store"], say: "The store rings its bell. Whoever cares about changes hears it from this one place. <code>Server.key_changed</code>" },
-      { go: [["hub", "notes", "stock", { down: true }]], on: ["notes"], say: "Clients that watch this key get a mark. If somebody was waiting for it, they are served next. <code>Server.mark_watchers</code>" },
-      { go: [["hub", "log", "SET ... PXAT", { down: true }], ["hub", "copy", "SET ... PXAT", { down: true }]], on: ["log", "copy"], say: "The change goes into the log and to every replica, with the clock time in it. <code>Server.propagate</code>" },
-      { go: [["conn", "client", "OK"]], on: ["client", "conn"], say: '<span class="good">The client gets its OK.</span> Only now does the next client have a turn. <code>Connection.send</code>' },
+      { say: "A client wants to store a number for one minute, so it sends <b>SET stock 12 EX 60</b>." },
+      { go: [["client", "conn", "SET stock 12 EX 60"]], on: ["conn"], say: "The bytes arrive, maybe in several pieces. They sit in the buffer until there's a whole command. <code>Connection.pump</code>" },
+      { go: [["conn", "doors", "SET ..."]], on: ["doors"], say: "Does the command exist? Is this client logged in? May this server write? If any answer is no, this is as far as it gets. <code>Server.refuse</code>" },
+      { go: [["doors", "command", "SET ..."]], on: ["command"], say: "The command turns \"60 seconds\" into a clock time, which will still make sense tomorrow. <code>set_value</code>" },
+      { go: [["command", "store", "stock = 12"]], on: ["store"], say: "The store keeps the value and its deadline. There's no other way to get at the data. <code>Store.put</code>" },
+      { go: [["store", "hub", "changed!"]], on: ["hub", "store"], say: "The store rings its bell, so everyone who cares about changes hears about it from one place. <code>Server.key_changed</code>" },
+      { go: [["hub", "notes", "stock", { down: true }]], on: ["notes"], say: "Clients that are watching this key get a mark. If somebody was waiting for it, they're served next. <code>Server.mark_watchers</code>" },
+      { go: [["hub", "log", "SET ... PXAT", { down: true }], ["hub", "copy", "SET ... PXAT", { down: true }]], on: ["log", "copy"], say: "The change goes into the log and out to every replica, with the clock time in place of the 60 seconds. <code>Server.propagate</code>" },
+      { go: [["conn", "client", "OK"]], on: ["client", "conn"], say: '<span class="good">The client gets its OK.</span> Now it\'s the next client\'s turn. <code>Connection.send</code>' },
     ]],
   });
 
   figures.story = (body) => {
     const steps = [
-      ["", "One program, one dictionary", "It works well, as long as only this program needs the data.", {}],
-      ["protocol", "Other programs cannot reach it", "Give it a network connection, and a language in which every message says how long it is.", { show: ["client", "conn"] }],
-      ["strings", "Nothing ever goes away", "Give keys a deadline, and check it whenever somebody asks.", { value: "deadlines" }],
-      ["lists", "Workers keep asking \"anything new?\"", "Add lists. A worker that finds nothing leaves a note and is called when something comes.", { value: "lists", note: "who waits", show: ["notes"] }],
-      ["sorted-sets", "The top ten is sorted again and again", "Keep the names in order all the time, and a dictionary beside it to find their scores.", { value: "sorted sets" }],
-      ["geo", "\"Near me\" needs two numbers", "Fold longitude and latitude into one number. The sorted set does the rest.", { value: "places" }],
-      ["bits", "A million names to count visitors", "Give each visitor one bit.", { value: "bits" }],
-      ["streams", "Three programs need the same event", "Keep events in a log that nobody empties. Each reader remembers its own place.", { value: "streams" }],
-      ["transactions", "Two people buy the last ticket", "Run several commands without a gap, and note who has looked at which key.", { note: "who watches" }],
-      ["pubsub", "Pages keep asking for the seat count", "Let the server speak first. Keep a list of who listens to what.", { note: "who listens" }],
-      ["append-log", "Someone pulls the plug", "Write every change into a file, and read it again at the start.", { show: ["log"] }],
-      ["snapshots", "Reading the diary takes forever", "Take a picture of everything as it is now.", { show: ["snap"] }],
-      ["replication", "The whole computer breaks", "Send every change to a second server.", { show: ["copy"] }],
-      ["access", "A stranger sends FLUSHALL", "Put one door before everything, and ask for a password.", { show: ["door"] }],
+      ["", "One program, one dictionary", "This works fine for as long as nobody else needs the data.", {}],
+      ["protocol", "Other programs cannot reach it", "So you give it a network connection, and a language where every message says how long it is.", { show: ["client", "conn"] }],
+      ["strings", "Nothing ever goes away", "Now keys can have a deadline, and you check it whenever somebody asks for one.", { value: "deadlines" }],
+      ["lists", "Workers keep asking \"anything new?\"", "You add lists. A worker that finds nothing leaves a note, and the server gets back to it when something comes in.", { value: "lists", note: "who waits", show: ["notes"] }],
+      ["sorted-sets", "The top ten is sorted again and again", "You keep the names in order all the time, with a dictionary next to them for looking up scores.", { value: "sorted sets" }],
+      ["geo", "\"Near me\" needs two numbers", "You fold longitude and latitude into one number, and the sorted set can do the rest.", { value: "places" }],
+      ["bits", "A million names to count visitors", "Each visitor gets a single bit instead.", { value: "bits" }],
+      ["streams", "Three programs need the same event", "You keep events in a log that nobody empties, and each reader remembers how far it got.", { value: "streams" }],
+      ["transactions", "Two people buy the last ticket", "You run several commands without a gap, and keep track of who has looked at which key.", { note: "who watches" }],
+      ["pubsub", "Pages keep asking for the seat count", "You let the server speak first, and keep a list of who's listening to what.", { note: "who listens" }],
+      ["append-log", "Someone pulls the plug", "You write every change into a file and read it back when the server starts.", { show: ["log"] }],
+      ["snapshots", "Reading the diary takes forever", "You take a picture of everything as it is right now.", { show: ["snap"] }],
+      ["replication", "The whole computer breaks", "So you send every change to a second server as well.", { show: ["copy"] }],
+      ["access", "A stranger sends FLUSHALL", "You put one door in front of everything and ask for a password.", { show: ["door"] }],
     ];
     const board = stage({ client: { title: "Clients" }, conn: { title: "Connection" }, door: { title: "Door" }, store: { title: "Dictionary" }, notes: { title: "Notes about clients" }, log: { title: "Log" }, snap: { title: "Snapshot" }, copy: { title: "Replica" } },
       { columns: "0.8fr 1fr 0.8fr 1.3fr 0.9fr", areas: ["client conn door store log", ". notes notes store snap", ". notes notes store copy"], gap: "26px 44px" },
@@ -72,24 +72,24 @@
   figures.quiz = (body) => {
     // [page, question, answers (the first one is right), why]
     const all = [
-      ["protocol", "A client sends one command. How many reads does your server need to get it?", ["One or more. You cannot know", "Exactly one", "One for each word"], "TCP keeps the order of bytes, and it knows nothing about messages. That is why there is a buffer."],
-      ["strings", "A key expired a minute ago, and nobody has asked for it. Where is it?", ["Perhaps still in memory, but nobody can see it", "Certainly deleted", "In a list of expired keys"], "Every access checks the deadline first. The background cleaner frees the memory some time later."],
-      ["lists", "Two workers wait with BLPOP, and one job is pushed. Who gets it?", ["The worker that has waited longest", "Both of them", "Whoever asks again first"], "The notes are kept in order. One item goes to one client, and the other keeps waiting."],
-      ["sorted-sets", "Why does a sorted set also keep a dictionary?", ["To find the score of a name at once", "As a safety copy", "To save memory"], "With the old score from the dictionary, the old pair in the sorted list can be found by halving."],
-      ["geo", "Two venues are ten metres apart. Are their geohash numbers close?", ["Usually, but not at the border of a large square", "Always", "Never"], "That is why a search also reads the neighbouring squares and then measures the real distance."],
-      ["bits", "Who came on Monday and on Tuesday? Which operation tells you?", ["AND", "OR", "XOR"], "AND keeps a 1 only where both days have one."],
-      ["streams", "A reader uses $ in every XREAD call. What goes wrong?", ["It misses entries that arrive between two calls", "It reads everything twice", "Nothing"], "$ means \"after the last entry right now\". Use it once, then continue from the last ID you received."],
-      ["transactions", "The third of five commands in a transaction fails while running. And the other four?", ["They all run and stay done", "They are undone", "Only the first two run"], "Redis has no rollback. The error is one of the five results."],
-      ["pubsub", "A browser connects one second after a message was published. Does it get the message?", ["No, it is gone", "Yes, on connecting", "Yes, if it asks for it"], "Pub/sub stores nothing. If messages must not be lost, use a stream."],
-      ["append-log", "The Redis process crashes, and the computer keeps running. What is lost with everysec?", ["Nothing that was already written to the log", "About one second", "Everything since the last snapshot"], "The operating system still has the data. The one second is the risk when the power fails."],
-      ["snapshots", "Why is a snapshot written to a second file and then renamed?", ["So that a crash never leaves you without a complete file", "Because it is faster", "To keep two versions"], "The rename happens in one step. The name always points to a complete file."],
-      ["replication", "The master says OK. Do the replicas have the write?", ["Not necessarily", "Yes, all of them", "Yes, at least one"], "The master does not wait for them. A client that cares can ask with WAIT."],
-      ["access", "Where should the check for the login be?", ["In one place, before any command", "At the start of every command", "Only in commands that write"], "If it were in every command, one of them would be forgotten sooner or later."],
+      ["protocol", "A client sends one command. How many reads does your server need to get it?", ["One or more, there\'s no way to know", "Exactly one", "One for each word"], "TCP keeps bytes in order but knows nothing about messages, so they can arrive in any number of pieces. That's what the buffer is for."],
+      ["strings", "A key expired a minute ago, and nobody has asked for it. Where is it?", ["Perhaps still in memory, but nobody can see it", "Certainly deleted", "In a list of expired keys"], "The deadline is checked every time somebody uses the key, and the background cleaner frees the memory at some point."],
+      ["lists", "Two workers wait with BLPOP, and one job is pushed. Who gets it?", ["The worker that has waited longest", "Both of them", "Whoever asks again first"], "The server keeps its notes in order. The item goes to the client at the front, and the other one keeps waiting."],
+      ["sorted-sets", "Why does a sorted set also keep a dictionary?", ["To find the score of a name at once", "As a safety copy", "To save memory"], "It also helps when a score changes, because the old score tells you where in the sorted list to look."],
+      ["geo", "Two venues are ten metres apart. Are their geohash numbers close?", ["Usually, but not at the border of a large square", "Always", "Never"], "So a search also reads the neighbouring squares and then measures the real distance."],
+      ["bits", "Who came on Monday and on Tuesday? Which operation tells you?", ["AND", "OR", "XOR"], "AND only keeps a 1 where both days have one."],
+      ["streams", "A reader uses $ in every XREAD call. What goes wrong?", ["It misses entries that arrive between two calls", "It reads everything twice", "Nothing"], "$ means \"after whatever is last right now\". Use it for the first call, then carry on from the last ID you received."],
+      ["transactions", "The third of five commands in a transaction fails while running. And the other four?", ["They all run and stay done", "They are undone", "Only the first two run"], "Redis doesn't roll anything back. The error is simply one of the five results."],
+      ["pubsub", "A browser connects one second after a message was published. Does it get the message?", ["No, it is gone", "Yes, on connecting", "Yes, if it asks for it"], "Pub/sub doesn't store anything. If you can't afford to lose messages, use a stream."],
+      ["append-log", "The Redis process crashes, and the computer keeps running. What is lost with everysec?", ["Nothing that was already written to the log", "About one second", "Everything since the last snapshot"], "The operating system still has the data. You only risk that one second when the power fails."],
+      ["snapshots", "Why is a snapshot written to a second file and then renamed?", ["So that a crash never leaves you without a complete file", "Because it is faster", "To keep two versions"], "A rename happens in one step, so the name always points to a complete file."],
+      ["replication", "The master says OK. Do the replicas have the write?", ["Not necessarily", "Yes, all of them", "Yes, at least one"], "The master doesn't wait for them. A client that cares can ask with WAIT."],
+      ["access", "Where should the check for the login be?", ["In one place, before any command", "At the start of every command", "Only in commands that write"], "If every command had to do its own check, you'd forget one sooner or later."],
     ];
     let right = 0, answered = 0;
     const score = readout();
     const show = () => score.say(answered < all.length ? `<b>${right} right</b> of ${answered} answered. ${all.length - answered} to go.`
-      : `<b>${right} of ${all.length}.</b> ${right === all.length ? "You know how it works. Now draw it from memory." : "Read the chapters behind your wrong answers again, then come back tomorrow."}`);
+      : `<b>${right} of ${all.length}.</b> ${right === all.length ? "You really do know how it works. Now try drawing it from memory." : "Have another look at the chapters you got wrong, and try again tomorrow."}`);
     body.append(...all.map(([page, question, answers, why], n) => {
       const order = answers.map((_, i) => (i + n) % answers.length), result = el("p", { class: "why", hidden: true, role: "status" });
       const options = order.map((k) => el("button", { type: "button", class: "opt", onclick: () => {

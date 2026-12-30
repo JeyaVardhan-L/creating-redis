@@ -1,6 +1,6 @@
 # Glossary
 
-Short meanings for the words this course uses.
+The words this course uses, in one line each.
 
 | Word | Meaning |
 |---|---|
