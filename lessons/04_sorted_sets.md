@@ -1,135 +1,250 @@
-# 4. Sorted sets
+# 4. Who is on top
 
-Keep names ordered by a number, as in a leaderboard.
+Keep names in order of a number, and find anyone's place at once.
 
-## The idea
+Nightowl wants a "hot tonight" board: the ten shows that sold the most tickets, always up to date. Sales come in all the time, so the order keeps changing. Sorting everything again after each sale would be a waste.
 
-A sorted set answers two kinds of question. "What is Ana's score?" wants a dictionary. "Who are the top ten?" wants an ordered list. Neither structure is good at both, so keep both and update them together.
+A *sorted set* holds names, each with a number called its *score*, and it is always in order.
 
-The order is by score, then by the member's bytes when scores are equal. If you store `(score, member)` pairs, ordinary tuple comparison gives you that.
+## Two questions, two structures
 
-To move a member you must find its old pair in the ordered list. You know the old score from the dictionary, so a binary search gets you there. Remove the old pair, then insert the new one.
+Look at what people ask:
 
-## Two views of the same data
+- "How many tickets did Luna sell?" You know the name and want the number. That calls for a dictionary.
+- "Which ten sold the most?" You want an order. That calls for a sorted list.
 
-```text
-scores (dictionary)          order (sorted pairs)
-ana -> 10                    (10, ana)      rank 0
-bo  -> 20                    (20, bea)      rank 1
-bea -> 20                    (20, bo)       rank 2
-```
+Neither structure is good at both, so keep both and always change them together.
 
-Now `ZADD race 5 bo` arrives. The dictionary says that bo's old score was 20, so the pair to remove is `(20, bo)`. The new pair `(5, bo)` goes to the front, and the dictionary is updated. Miss one of these three steps and the two views disagree from then on.
+[Figure: The same data, twice](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#twoviews) Sell tickets for a show and step through what has to happen. The dictionary tells you where to look in the list.
 
-## Build it
+The middle step is the clever one. To move Luna, you first have to find her old pair in the sorted list. You know her old score from the dictionary, so you know exactly which pair to look for.
 
-| Command | Reply |
-|---|---|
-| `ZADD key score member...` | How many members are new |
-| `ZADD key CH ...` | New and changed members together |
-| `ZADD key NX ...` / `XX ...` | Only add / only update |
-| `ZRANGE key start stop` | Members in order. `REV` turns it round |
-| `ZRANGE ... WITHSCORES` | Member, score, member, score... |
-| `ZRANK key member` | Position from 0, or null |
-| `ZSCORE key member` | The score as text, or null |
-| `ZCARD key`, `ZREM key member...` | Size; how many were removed |
+When two names have the same score, they are ordered by name. The same data always comes back in the same order.
 
-Scores are 64-bit floats. Print whole numbers without a decimal point: `10`, not `10.0`. Infinity is allowed as `inf` and `-inf`. "Not a number" is refused, because it has no place in an order.
+## Finding a place by halving
 
-## Step by step
+A sorted list can be searched the way you look up a word in a paper dictionary. Open it in the middle, see which half your word is in, and forget the other half.
 
-**Put both structures behind one class.** No command should be able to touch only one of them.
+[Figure: Searching by halving](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#halving) Pick a number to look for and step. Each look throws half of what is left away.
 
-```python
+Sixteen items take four or five looks. A million items take about twenty. Python has this ready in the `bisect` module.
+
+## Step 1: one class holds both
+
+Commands never touch the dictionary or the list themselves. They call `add` and `remove`, and those keep the two in step.
+
+```python new sorted_sets.py
+"""Names in order of a score."""
+import math
 from bisect import bisect_left, insort
+
+from commands import MANY, command
+from resp import ReplyError
+from store import KINDS
+from values import SYNTAX, decimal, positions, whole_number
+
 
 class SortedSet:
     def __init__(self):
-        self.scores = {}
-        self.order = []
+        self.scores = {}            # name -> score
+        self.order = []             # (score, name), always sorted
 
-    def add(self, member, score):
-        is_new = member not in self.scores
+    def __len__(self):
+        return len(self.scores)
+
+    def add(self, name, score):
+        """Returns True if the name is new."""
+        is_new = name not in self.scores
         if not is_new:
-            self.remove(member)
-        self.scores[member] = score
-        insort(self.order, (score, member))
+            self.remove(name)
+        self.scores[name] = score
+        insort(self.order, (score, name))
         return is_new
 
-    def remove(self, member):
-        pair = (self.scores.pop(member), member)
+    def remove(self, name):
+        if name not in self.scores:
+            return False
+        pair = (self.scores.pop(name), name)
         del self.order[bisect_left(self.order, pair)]
+        return True
 
-    def rank(self, member):
-        return bisect_left(self.order, (self.scores[member], member))
+    def rank(self, name):
+        if name not in self.scores:
+            return None
+        return bisect_left(self.order, (self.scores[name], name))
 
-race = SortedSet()
-for member, score in [(b"ana", 10.0), (b"bo", 20.0), (b"bea", 20.0)]:
-    assert race.add(member, score)
-assert race.rank(b"bo") == 2
-assert not race.add(b"bo", 5.0)               # moved, not new
-assert race.rank(b"bo") == 0
-assert [m for _, m in race.order] == [b"bo", b"ana", b"bea"]
+
+KINDS[SortedSet] = "zset"
 ```
 
-`bisect_left` finds a position by halving the list again and again. A million members take about 20 comparisons.
+Python compares pairs from left to right: first the scores, and if they are equal, the names. That is exactly the order you want, for free.
 
-**Print scores as Redis does.** Whole numbers have no decimal point, and other numbers use the shortest text that reads back as the same float.
+```python try
+from sorted_sets import SortedSet
 
-```python
-import math
+board = SortedSet()
+for name, score in [(b"luna", 10), (b"volt", 20), (b"echo", 20)]:
+    assert board.add(name, score)
+assert [name for _, name in board.order] == [b"luna", b"echo", b"volt"]
+assert not board.add(b"volt", 5)              # moved, not new
+assert board.rank(b"volt") == 0
+```
 
+## Step 2: write scores the way Redis does
+
+Scores are decimal numbers. Whole ones are shown without a point: `10`, not `10.0`.
+
+```python add sorted_sets.py
 def show_score(score):
     if math.isinf(score):
         return "inf" if score > 0 else "-inf"
     if score == int(score) and abs(score) < 1e17:
         return str(int(score))
     return repr(score)
-
-assert [show_score(s) for s in (10.0, 20.5, 0.1, -3.0)] == ["10", "20.5", "0.1", "-3"]
 ```
 
-Check for infinity first: `int()` fails on it.
+Infinity is checked first, because `int()` fails on it. It is a useful score: `+inf` always sorts last.
 
-**Reuse your range function.** `ZRANGE` counts positions just as `LRANGE` does. For `REV`, reverse the order first and then take the range.
+## Step 3: add, with all or nothing
 
-**Remove empty sets.** When the last member goes, the key goes too, as with lists.
+`ZADD board 1 luna oops volt` has a bad second score. It must not add `luna` and then fail. So check all the input first, and only then change data. Make this a habit in every command: an error leaves no trace.
 
-## All or nothing
+```python add sorted_sets.py
+def add_all(server, key, pairs, flags=()):
+    """Add (score, name) pairs. Chapter 5 uses this as well."""
+    known = server.store.get(key, SortedSet)
+    if known is None and b"XX" in flags:
+        return 0
+    names = server.store.get_or_create(key, SortedSet)
+    added = moved = 0
+    for score, name in pairs:
+        old = names.scores.get(name)
+        if old is None and b"XX" in flags:
+            continue
+        if old is not None and b"NX" in flags:
+            continue
+        if names.add(name, score):
+            added += 1
+        elif old != score:
+            moved += 1
+    if added or moved:
+        server.store.changed(key)
+    return added + moved if b"CH" in flags else added
 
-`ZADD z 1 a oops b` has a bad second score. It must not add `a` and then fail. Check all the input first, then change the data. Do this in every command: a command that returns an error should leave no trace.
 
-## What Redis uses
+@command("ZADD", 3, MANY, writes=True)
+def zadd(server, session, key, *words):
+    words, flags = list(words), set()
+    while words and words[0].upper() in (b"NX", b"XX", b"CH"):
+        flags.add(words.pop(0).upper())
+    if not words or len(words) % 2 or {b"NX", b"XX"} <= flags:
+        raise ReplyError(SYNTAX)
+    pairs = [(decimal(score), name)
+             for score, name in zip(words[::2], words[1::2])]
+    return add_all(server, key, pairs, flags)
+```
 
-Inserting into a sorted array moves everything after the new item, which is O(n). Redis uses a skip list: a linked list with extra lanes, where each node is given a random number of lanes. Searches start in the fastest lane and drop down as they get close, taking O(log n) steps on average. Each link also stores how many nodes it jumps over, which gives the rank without counting.
+`NX` only adds new names, `XX` only moves known ones, and `CH` makes the reply count both.
 
-A sorted array is fine here, since moving memory is quick.
+## Step 4: ask
 
-## Check
+`ZRANGE` counts positions exactly like `LRANGE`, so `positions` from chapter 3 does the work again.
+
+```python add sorted_sets.py
+@command("ZRANGE", 3, 5)
+def zrange(server, session, key, start, stop, *options):
+    options = {option.upper() for option in options}
+    if not options <= {b"REV", b"WITHSCORES"}:
+        raise ReplyError(SYNTAX)
+    start, stop = whole_number(start), whole_number(stop)
+    names = server.store.get(key, SortedSet)
+    if names is None:
+        return []
+    order = names.order[::-1] if b"REV" in options else names.order
+    low, high = positions(start, stop, len(order))
+    reply = []
+    for score, name in order[low:high]:
+        reply.append(name)
+        if b"WITHSCORES" in options:
+            reply.append(show_score(score))
+    return reply
+
+
+@command("ZRANK", 2)
+def zrank(server, session, key, name):
+    names = server.store.get(key, SortedSet)
+    return names.rank(name) if names else None
+
+
+@command("ZSCORE", 2)
+def zscore(server, session, key, name):
+    names = server.store.get(key, SortedSet)
+    if names is None or name not in names.scores:
+        return None
+    return show_score(names.scores[name])
+
+
+@command("ZCARD", 1)
+def zcard(server, session, key):
+    return len(server.store.get(key, SortedSet) or ())
+
+
+@command("ZREM", 2, MANY, writes=True)
+def zrem(server, session, key, *gone):
+    names = server.store.get(key, SortedSet)
+    if names is None:
+        return 0
+    removed = sum(names.remove(name) for name in gone)
+    if removed:
+        server.store.changed(key)
+    return removed
+```
+
+```python imports main.py
+import sorted_sets
+```
+
+## See it work
+
+```
+python talk.py
+6379> ZADD board 120 luna 340 volt 95 echo
+(number) 3
+6379> ZRANGE board 0 1 REV WITHSCORES
+1) "volt"
+2) "340"
+3) "luna"
+4) "120"
+6379> ZRANK board luna
+(number) 1
+```
 
 ```
 python check.py 4
 ```
 
+## What Redis does instead
+
+Putting something into the middle of a sorted array moves everything after it. For small boards that is quick. Redis is built for millions of names and uses a *skip list*: a chain of items with extra lanes on top. The higher the lane, the more items it jumps over.
+
+[Figure: A skip list](https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html#skiplist) Pick a target. The search starts in the top lane, goes right while it can, and drops one lane when the next stop would be too far.
+
+It finds things about as fast as halving does, and adding an item changes a few links and moves nothing.
+
+## Say it out loud
+
+**In:** Why does a sorted set keep its data twice?
+
+**Out:** Because two kinds of questions are asked. A dictionary gives the score of a name at once. An ordered structure gives the top ten, a range or a rank. The dictionary also helps to update the order: it knows the old score, and with that the old pair can be found quickly and moved.
+
 ## Test yourself
 
-<details><summary>Why keep the dictionary, if the ordered list holds the scores as well?</summary>
+<details><summary>What if "not a number" were allowed as a score?</summary>
 
-To find a member in the ordered list by name you would have to look at every pair. The dictionary gives the score at once, and with the score you can search by halving.
+Every comparison with it is false, so it is neither before nor after anything. Halving needs a clear order, and one such value could hide its neighbours. Redis refuses it, and so does `decimal`.
 </details>
 
-<details><summary>Two members have the same score. Is their order random?</summary>
+<details><summary>Two shows sold the same number of tickets. Is their order random?</summary>
 
-No. They are ordered by name, byte by byte. The same data always comes back in the same order, which matters when a client reads a long set page by page.
+No. They are ordered by name, byte by byte. A client that reads a long board page by page never sees a name twice for that reason.
 </details>
-
-<details><summary>What would go wrong if "not a number" were allowed as a score?</summary>
-
-Every comparison with it is false, so it is neither before nor after any other score. Searching by halving relies on a consistent order, and one such value could hide its neighbours.
-</details>
-
-## Go further
-
-Write the skip list. Put it behind the same `add`, `remove` and `rank` functions and time both with 1,000, 100,000 and 1,000,000 members. Find out where it starts to win.
-
-Reference: `SortedSet` in [keyspace.py](../reference/keyspace.py), [sortedsets.py](../reference/commands/sortedsets.py). Manual: [Sorted sets](https://redis.io/docs/latest/develop/data-types/sorted-sets/).

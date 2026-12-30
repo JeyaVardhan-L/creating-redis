@@ -1,133 +1,248 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lesson 5: Geo · kvlab</title>
-<meta name="description" content="Store places and ask which ones are near. This needs lesson 4.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>5. Concerts near me · Build Redis</title>
+<meta name="description" content="Turn a place on the map into one number, so the sorted set can hold it.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/geo.html">
-<meta property="og:title" content="Lesson 5: Geo · kvlab">
-<meta property="og:description" content="Store places and ask which ones are near. This needs lesson 4.">
+<meta property="og:title" content="5. Concerts near me · Build Redis">
+<meta property="og:description" content="Turn a place on the map into one number, so the sorted set can hold it.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/geo.html">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
-<link rel="stylesheet" href="style.css">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><div class="container bar__in">
-<a class="brand" href="index.html">kvlab</a>
-<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
-<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
-</div></header>
-<div class="container read">
-<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html" aria-current="page"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
-<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html" aria-current="page"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
-<main id="main" class="prose">
-<h1>Geo</h1>
-<p>Store places and ask which ones are near. This needs lesson 4.</p>
-<h2 id="the-idea">The idea</h2>
-<p>A sorted set orders by one number. A place has two: longitude and latitude. If you could fold the pair into one number so that nearby places usually get nearby numbers, the sorted set would do the rest. That is what a geohash does, and Redis’s geo commands have no storage of their own.</p>
-<p>Think of cutting the map in half again and again, first left/right, then bottom/top. Each cut gives one bit. After 26 cuts each way you have 52 bits, which name one small cell. A 64-bit float holds whole numbers exactly up to 53 bits, so 52 fit in a score.</p>
-<h2 id="encoding">Encoding</h2>
-<ol><li>Longitude runs from -180 to 180. Latitude runs from -85.05112878 to 85.05112878, where the square web map ends.</li><li>Scale each value to 0..1 in its range, multiply by 2^26 and drop the fraction.</li><li>Weave the two numbers together bit by bit. Latitude takes the even bits, starting with bit 0. Longitude takes the odd ones.</li></ol>
-<p>Step 3 can be a loop over 26 bits. The usual fast version spreads the bits in five steps, moving blocks of 16, then 8, 4, 2 and 1, with a mask after each move.</p>
-<p>To decode, undo the weaving and take the middle of the cell. The answer is slightly off from what was stored, and that is expected.</p>
-<p>Palermo is a good test. 13.361389, 38.115556 must give the score 3479099956230698.</p>
-<h2 id="step-by-step">Step by step</h2>
-<p><strong>Scale to a cell number.</strong> Both axes use the same function with a different limit.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code>LON, LAT, STEPS = 180.0, 85.05112878, 26
+<header class="topbar">
+<a class="brand" href="index.html">Build Redis <span>/ field guide</span></a>
+<nav class="nav" aria-label="Main"><a href="index.html">Guide</a><a href="story.html" class="opt">Story</a><a href="commands.html">Commands</a><a href="test.html">Test</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+</header>
+<main class="page" id="main">
+<div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
+<div class="divider">05 &middot; Concerts near me</div>
+<article>
+<header class="chapter-head"><span class="num">CHAPTER 05</span><h1>Concerts near me</h1><p class="lede">Turn a place on the map into one number, so the sorted set can hold it.</p></header>
+<div class="prose">
+<details class="jump"><summary>On this page</summary><ol><li><a href="#cut-the-map-in-half-again-and-again">Cut the map in half, again and again</a></li><li><a href="#step-1-from-degrees-to-a-cell">Step 1: from degrees to a cell</a></li><li><a href="#step-2-weave-the-two-together">Step 2: weave the two together</a></li><li><a href="#step-3-distance-on-a-ball">Step 3: distance on a ball</a></li><li><a href="#step-4-store-and-look-up">Step 4: store and look up</a></li><li><a href="#step-5-search">Step 5: search</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#searching-faster">Searching faster</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
+<p>“What is on within 20 kilometres of here?” is the button Nightowl’s visitors press most. A venue has two numbers, longitude and latitude. A sorted set can only order by one.</p>
+<p>What if you could fold the two into a single number, in such a way that places close together usually get numbers close together? Then you would need no new kind of storage at all. That is what Redis does, and the number is called a <em>geohash</em>.</p>
+<h2 id="cut-the-map-in-half-again-and-again">Cut the map in half, again and again</h2>
+<p>Cut the world down the middle. Is the place in the left half or the right half? Write 0 for left and 1 for right. Now cut that half across: 0 for the bottom, 1 for the top. Go on, left or right, bottom or top, and each cut adds one binary digit, a <em>bit</em>.</p>
+<figure class="fig" id="geocells"><span class="fig-label">FIG_012</span><div class="fig-body" data-fig="geocells"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Folding a map into a number</b> Click anywhere on the map, then add cuts one by one. The square shrinks around your point and the number grows.</figcaption></figure>
+<p>After 26 cuts each way you have 52 bits and a cell less than a metre wide. Why 52? A score is a 64-bit decimal number, and that kind of number holds whole numbers exactly up to 53 bits.</p>
+<h2 id="step-1-from-degrees-to-a-cell"><span class="step">Step 1</span>From degrees to a cell</h2>
+<p>Longitude runs from -180 to 180. Latitude runs from -85.05 to 85.05, because that is where the square map ends. Scale each to a whole number with 26 bits.</p>
+<div class="excerpt"><header><span><b>geo.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: New file"><code data-code><span class="tk-s">"""Places, kept in a sorted set. The score is a 52-bit geohash."""</span>
+<span class="tk-k">from</span> math <span class="tk-k">import</span> asin, cos, radians, sin, sqrt
 
-<span class="k">def</span> to_cell(value, limit):
-    cell = int((value + limit) / (2 * limit) * 2**STEPS)
-    <span class="k">return</span> min(cell, 2**STEPS - 1)            <span class="c"># the far edge belongs to the last cell</span>
+<span class="tk-k">from</span> commands <span class="tk-k">import</span> MANY, command
+<span class="tk-k">from</span> resp <span class="tk-k">import</span> NULL_ARRAY, ReplyError
+<span class="tk-k">from</span> sorted_sets <span class="tk-k">import</span> SortedSet, add_all
+<span class="tk-k">from</span> values <span class="tk-k">import</span> SYNTAX, decimal, whole_number
 
-<span class="k">assert</span> to_cell(-180.0, LON) == 0
-<span class="k">assert</span> to_cell(0.0, LON) == 2**25
-<span class="k">assert</span> to_cell(180.0, LON) == 2**26 - 1
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p><strong>Weave with a plain loop first.</strong> Get it right, then make it fast if you like.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> weave(even, odd):
+LON, LAT = 180.0, 85.05112878       <span class="tk-c"># the edges of the map</span>
+CUTS = 26                           <span class="tk-c"># in each direction</span>
+
+
+<span class="tk-k">def</span> to_cell(value, limit):
+    cell = int((value + limit) / (2 * limit) * 2**CUTS)
+    <span class="tk-k">return</span> min(cell, 2**CUTS - 1)   <span class="tk-c"># the far edge belongs to the last cell</span>
+
+
+<span class="tk-k">def</span> from_cell(cell, limit):
+    <span class="tk-s">"""The middle of a cell, back in degrees."""</span>
+    <span class="tk-k">return</span> (cell + 0.5) / 2**CUTS * (2 * limit) - limit
+</code></pre></div>
+<h2 id="step-2-weave-the-two-together"><span class="step">Step 2</span>Weave the two together</h2>
+<p>The bits have to take turns: one from the longitude, one from the latitude, and so on. Longitude’s bits go to the odd places and latitude’s to the even ones, counting from the right.</p>
+<div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code><span class="tk-k">def</span> weave(even, odd):
     result = 0
-    <span class="k">for</span> bit <span class="k">in</span> range(STEPS):
+    <span class="tk-k">for</span> bit <span class="tk-k">in</span> range(CUTS):
         result |= (even &gt;&gt; bit &amp; 1) &lt;&lt; (2 * bit)
         result |= (odd &gt;&gt; bit &amp; 1) &lt;&lt; (2 * bit + 1)
-    <span class="k">return</span> result
+    <span class="tk-k">return</span> result
 
-<span class="k">def</span> geohash(lon, lat):
-    <span class="k">return</span> weave(to_cell(lat, LAT), to_cell(lon, LON))
 
-<span class="k">assert</span> weave(0b11, 0b00) == 0b0101
-<span class="k">assert</span> weave(0b00, 0b11) == 0b1010
-<span class="k">assert</span> geohash(13.361389, 38.115556) == 3479099956230698
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p>If the last line fails, the usual cause is that latitude and longitude are swapped.</p>
-<p><strong>Undo it.</strong> Collect every second bit, then return the middle of the cell.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> unweave(number):
-    <span class="k">return</span> sum((number &gt;&gt; (2 * bit) &amp; 1) &lt;&lt; bit <span class="k">for</span> bit <span class="k">in</span> range(STEPS))
+<span class="tk-k">def</span> unweave(number):
+    <span class="tk-s">"""Every second bit, starting with the lowest."""</span>
+    <span class="tk-k">return</span> sum((number &gt;&gt; (2 * bit) &amp; 1) &lt;&lt; bit <span class="tk-k">for</span> bit <span class="tk-k">in</span> range(CUTS))
 
-<span class="k">def</span> from_cell(cell, limit):
-    <span class="k">return</span> (cell + 0.5) / 2**STEPS * (2 * limit) - limit
 
-<span class="k">def</span> position(score):
-    <span class="k">return</span> from_cell(unweave(score &gt;&gt; 1), LON), from_cell(unweave(score), LAT)
+<span class="tk-k">def</span> geohash(lon, lat):
+    <span class="tk-k">return</span> weave(to_cell(lat, LAT), to_cell(lon, LON))
 
-lon, lat = position(3479099956230698)
-<span class="k">assert</span> abs(lon - 13.361389) &lt; 0.00001 <span class="k">and</span> abs(lat - 38.115556) &lt; 0.00001
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<h2 id="distance">Distance</h2>
-<p>Use the haversine formula, which treats the Earth as a sphere. With both angles in radians:</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>h = sin²(Δlat / 2) + cos(lat1) · cos(lat2) · sin²(Δlon / 2)
-distance = 2 · R · asin(√h)
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p>Redis uses R = 6372797.560856 metres. Use the same number, or your answers will differ in the last digits. Measure between decoded positions, not the original ones.</p>
-<p>In code, with the two cities from the Redis manual:</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">from</span> math <span class="k">import</span> asin, cos, radians, sin, sqrt
 
-<span class="k">def</span> distance(a, b):
+<span class="tk-k">def</span> place(score):
+    <span class="tk-s">"""Back from a score to (longitude, latitude)."""</span>
+    number = int(score)
+    <span class="tk-k">return</span> (from_cell(unweave(number &gt;&gt; 1), LON),
+            from_cell(unweave(number), LAT))
+</code></pre></div>
+<p>Going back gives the middle of the cell. It is off by less than a metre from what you stored, and that is expected.</p>
+<p>The Redis manual uses the city of Palermo as an example, and its documented score is a good test:</p>
+<div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> geo <span class="tk-k">import</span> geohash, place, weave
+
+<span class="tk-k">assert</span> weave(0b11, 0b00) == 0b0101
+<span class="tk-k">assert</span> weave(0b00, 0b11) == 0b1010
+<span class="tk-k">assert</span> geohash(13.361389, 38.115556) == 3479099956230698
+lon, lat = place(3479099956230698)
+<span class="tk-k">assert</span> abs(lon - 13.361389) &lt; 0.00001
+<span class="tk-k">assert</span> abs(lat - 38.115556) &lt; 0.00001
+</code></pre></div>
+<p>If the third line fails, longitude and latitude are probably swapped. In Redis longitude always comes first.</p>
+<h2 id="step-3-distance-on-a-ball"><span class="step">Step 3</span>Distance on a ball</h2>
+<p>The Earth is round, so the distance between two places is an arc. The <em>haversine</em> formula gives it. You do not need to remember it. What matters is to use the same size of Earth as Redis, or your last digits will differ.</p>
+<div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code>EARTH_RADIUS = 6372797.560856       <span class="tk-c"># metres, the value Redis uses</span>
+UNITS = {<span class="tk-s">b"M"</span>: 1.0, <span class="tk-s">b"KM"</span>: 1000.0, <span class="tk-s">b"FT"</span>: 0.3048, <span class="tk-s">b"MI"</span>: 1609.34}
+
+
+<span class="tk-k">def</span> distance(a, b):
+    <span class="tk-s">"""Metres between two (longitude, latitude) places."""</span>
     lon1, lat1, lon2, lat2 = map(radians, (*a, *b))
-    h = sin((lat2 - lat1) / 2)**2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2)**2
-    <span class="k">return</span> 2 * 6372797.560856 * asin(sqrt(h))
+    h = (sin((lat2 - lat1) / 2) ** 2
+         + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2) ** 2)
+    <span class="tk-k">return</span> 2 * EARTH_RADIUS * asin(sqrt(min(h, 1.0)))
+</code></pre></div>
+<div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> geo <span class="tk-k">import</span> distance, geohash, place
 
-palermo = position(geohash(13.361389, 38.115556))
-catania = position(geohash(15.087269, 37.502669))
-<span class="k">assert</span> <span class="s">f"</span>{distance(palermo, catania):<span class="s">.4f</span>}<span class="s">"</span> == <span class="s">"166274.1516"</span>
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<h2 id="build-it">Build it</h2>
-<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>GEOADD key lon lat member...</code></td><td>How many are new. Off the map is an error</td></tr><tr><td><code>GEOPOS key member...</code></td><td><code>[lon, lat]</code> for each, or a null array</td></tr><tr><td><code>GEODIST key a b [m|km|ft|mi]</code></td><td>Text with 4 decimals, or null</td></tr><tr><td><code>GEOSEARCH key FROMLONLAT lon lat BYRADIUS r unit</code></td><td>Members inside the circle</td></tr><tr><td><code>GEOSEARCH key FROMMEMBER m BYRADIUS r unit</code></td><td>The same, around a member</td></tr></tbody></table></div>
-<p><code>GEOSEARCH</code> also takes <code>ASC</code> or <code>DESC</code> and <code>COUNT n</code>. Longitude always comes first.</p>
+palermo = place(geohash(13.361389, 38.115556))
+catania = place(geohash(15.087269, 37.502669))
+<span class="tk-k">assert</span> <span class="tk-s">f"</span>{distance(palermo, catania):<span class="tk-s">.4f</span>}<span class="tk-s">"</span> == <span class="tk-s">"166274.1516"</span>
+</code></pre></div>
+<h2 id="step-4-store-and-look-up"><span class="step">Step 4</span>Store and look up</h2>
+<p><code>GEOADD</code> turns each place into a score and hands it to <code>add_all</code> from chapter 4. Check every place first, so that one bad pair changes nothing.</p>
+<div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code><span class="tk-k">def</span> read_place(lon, lat):
+    lon, lat = decimal(lon), decimal(lat)
+    <span class="tk-k">if</span> abs(lon) &gt; LON <span class="tk-k">or</span> abs(lat) &gt; LAT:
+        <span class="tk-k">raise</span> ReplyError(
+            <span class="tk-s">f"</span><span class="tk-s">ERR invalid longitude,latitude pair </span>{lon:<span class="tk-s">.6f</span>}<span class="tk-s">,</span>{lat:<span class="tk-s">.6f</span>}<span class="tk-s">"</span>)
+    <span class="tk-k">return</span> lon, lat
+
+
+<span class="tk-k">def</span> read_unit(word):
+    <span class="tk-k">if</span> word.upper() <span class="tk-k">not</span> <span class="tk-k">in</span> UNITS:
+        <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR unsupported unit provided. "</span>
+                         <span class="tk-s">"please use M, KM, FT, MI"</span>)
+    <span class="tk-k">return</span> UNITS[word.upper()]
+
+
+@command(<span class="tk-s">"GEOADD"</span>, 4, MANY, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> geoadd(server, session, key, *words):
+    <span class="tk-k">if</span> len(words) % 3:
+        <span class="tk-k">raise</span> ReplyError(SYNTAX)
+    pairs = []
+    <span class="tk-k">for</span> lon, lat, name <span class="tk-k">in</span> zip(words[::3], words[1::3], words[2::3]):
+        pairs.append((float(geohash(*read_place(lon, lat))), name))
+    <span class="tk-k">return</span> add_all(server, key, pairs)
+
+
+@command(<span class="tk-s">"GEOPOS"</span>, 1, MANY)
+<span class="tk-k">def</span> geopos(server, session, key, *names):
+    known = server.store.get(key, SortedSet)
+    scores = known.scores <span class="tk-k">if</span> known <span class="tk-k">else</span> {}
+    <span class="tk-k">return</span> [[repr(degree) <span class="tk-k">for</span> degree <span class="tk-k">in</span> place(scores[name])]
+            <span class="tk-k">if</span> name <span class="tk-k">in</span> scores <span class="tk-k">else</span> NULL_ARRAY <span class="tk-k">for</span> name <span class="tk-k">in</span> names]
+
+
+@command(<span class="tk-s">"GEODIST"</span>, 3, 4)
+<span class="tk-k">def</span> geodist(server, session, key, a, b, unit=<span class="tk-s">b"m"</span>):
+    scale = read_unit(unit)
+    known = server.store.get(key, SortedSet)
+    <span class="tk-k">if</span> <span class="tk-k">not</span> known <span class="tk-k">or</span> a <span class="tk-k">not</span> <span class="tk-k">in</span> known.scores <span class="tk-k">or</span> b <span class="tk-k">not</span> <span class="tk-k">in</span> known.scores:
+        <span class="tk-k">return</span> <span class="tk-k">None</span>
+    metres = distance(place(known.scores[a]), place(known.scores[b]))
+    <span class="tk-k">return</span> <span class="tk-s">f"</span>{metres / scale:<span class="tk-s">.4f</span>}<span class="tk-s">"</span>
+</code></pre></div>
+<h2 id="step-5-search"><span class="step">Step 5</span>Search</h2>
+<p><code>GEOSEARCH</code> takes a centre, a radius and some options in any order. Read the words one by one, then measure.</p>
+<div class="excerpt"><header><span><b>geo.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="geo.py: Add to the end"><code data-code><span class="tk-k">def</span> read_search(words, known):
+    <span class="tk-s">"""Turn the words of GEOSEARCH into centre, radius, order and count."""</span>
+    centre = radius = order = count = <span class="tk-k">None</span>
+    words = list(words)
+    <span class="tk-k">try</span>:
+        <span class="tk-k">while</span> words:
+            word = words.pop(0).upper()
+            <span class="tk-k">if</span> word == <span class="tk-s">b"FROMLONLAT"</span>:
+                centre = read_place(words.pop(0), words.pop(0))
+            <span class="tk-k">elif</span> word == <span class="tk-s">b"FROMMEMBER"</span>:
+                name = words.pop(0)
+                <span class="tk-k">if</span> known <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">or</span> name <span class="tk-k">not</span> <span class="tk-k">in</span> known.scores:
+                    <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR could not decode requested "</span>
+                                     <span class="tk-s">"zset member"</span>)
+                centre = place(known.scores[name])
+            <span class="tk-k">elif</span> word == <span class="tk-s">b"BYRADIUS"</span>:
+                radius = decimal(words.pop(0)) * read_unit(words.pop(0))
+            <span class="tk-k">elif</span> word <span class="tk-k">in</span> (<span class="tk-s">b"ASC"</span>, <span class="tk-s">b"DESC"</span>):
+                order = word
+            <span class="tk-k">elif</span> word == <span class="tk-s">b"COUNT"</span>:
+                count = whole_number(words.pop(0))
+            <span class="tk-k">else</span>:
+                <span class="tk-k">raise</span> ReplyError(SYNTAX)
+    <span class="tk-k">except</span> IndexError:              <span class="tk-c"># a word was missing at the end</span>
+        <span class="tk-k">raise</span> ReplyError(SYNTAX) <span class="tk-k">from</span> <span class="tk-k">None</span>
+    <span class="tk-k">if</span> centre <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">or</span> radius <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">or</span> (count <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> count &lt; 1):
+        <span class="tk-k">raise</span> ReplyError(SYNTAX)
+    <span class="tk-k">return</span> centre, radius, order, count
+
+
+@command(<span class="tk-s">"GEOSEARCH"</span>, 6, MANY)
+<span class="tk-k">def</span> geosearch(server, session, key, *words):
+    known = server.store.get(key, SortedSet)
+    centre, radius, order, count = read_search(words, known)
+    found = []
+    <span class="tk-k">for</span> score, name <span class="tk-k">in</span> known.order <span class="tk-k">if</span> known <span class="tk-k">else</span> ():
+        metres = distance(centre, place(score))
+        <span class="tk-k">if</span> metres &lt;= radius:
+            found.append((metres, name))
+    <span class="tk-k">if</span> order <span class="tk-k">or</span> count:
+        found.sort(reverse=order == <span class="tk-s">b"DESC"</span>)
+    <span class="tk-k">return</span> [name <span class="tk-k">for</span> _, name <span class="tk-k">in</span> found[:count]]
+</code></pre></div>
+<div class="excerpt"><header><span><b>main.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Add to the imports"><code data-code><span class="tk-k">import</span> geo
+</code></pre></div>
+<h2 id="see-it-work">See it work</h2>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
+6379&gt; GEOADD venues 13.361389 38.115556 Palermo 15.087269 37.502669 Catania
+(number) 2
+6379&gt; GEODIST venues Palermo Catania km
+"166.2742"
+6379&gt; GEOSEARCH venues FROMLONLAT 15 37 BYRADIUS 100 km
+1) "Catania"
+</code></pre></div>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 5
+</code></pre></div>
 <h2 id="searching-faster">Searching faster</h2>
-<p>The finished server measures the distance to every member. Redis does less. Cells that share their leading bits form a square, and that square is one unbroken range of scores. So pick a square about as wide as the circle, take it and its eight neighbours, read nine ranges from the sorted set, and measure only what they contain.</p>
-<p>The neighbours matter because two places on either side of a cut can be metres apart and have very different scores.</p>
-<h2 id="check">Check</h2>
-<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 5
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p>This search measures every venue. Redis does less work, and the geohash makes that possible. All places in one square share their first bits, so in the sorted set they stand next to each other. One square is one unbroken range.</p>
+<p>So pick squares about as wide as the circle, and look only there. But which ones?</p>
+<figure class="fig" id="neighbours"><span class="fig-label">FIG_013</span><div class="fig-body" data-fig="neighbours"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Why the neighbours matter</b> Drag the search circle to a border between squares. Then compare searching one square with searching all nine.</figcaption></figure>
+<p>Two venues on either side of a border can be metres apart and still have very different numbers. That is why Redis reads the square of the centre and its eight neighbours, and then measures the real distance to what it found.</p>
+<h2 id="say-it-out-loud">Say it out loud</h2>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How can Redis find nearby places without a special index?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">It turns each position into one number by cutting the map in half again and again and weaving the results together. Places in the same square share the start of that number, so a square is one range in a sorted set. A search reads the squares around the centre and then checks the real distances.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
-<details><summary>How big is one cell?</summary>
-<p>The equator is about 40,075 km long. Cut into 2^26 pieces, that is about 0.6 metres. So a stored position is off by less than a metre.</p>
+<details><summary>Does ZREM work on a key made with GEOADD?</summary>
+<p>Yes. It is an ordinary sorted set, so every sorted set command works on it. That is also why Redis has no command for removing a place.</p>
 </details>
-<details><summary>Does ZREM work on a geo key?</summary>
-<p>Yes. There is no separate geo type, so every sorted set command works. That is also why Redis has no command for removing a place.</p>
+<details><summary>Do two places with close numbers have to be close on the map?</summary>
+<p>Usually they are, but not always. The number jumps at the border between two large squares. That is why the real distance has to be measured at the end.</p>
 </details>
-<details><summary>Do two places with close scores have to be close on the map?</summary>
-<p>Usually they are, but not always. Along the edge between two large squares the score jumps. That is why a search must look at neighbouring squares, and must measure the real distance at the end.</p>
+<details><summary>How wide is one cell at the equator?</summary>
+<p>The equator is about 40,075 km long. Cut into 2^26 pieces, that is about 0.6 metres.</p>
 </details>
-<h2 id="go-further">Go further</h2>
-<p>Build the nine-range search. Test it against the simple version with random points, and include points near longitude 180.</p>
-<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/geo.py">geo.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/data-types/geospatial/">Geospatial</a>.</p>
-<div class="done"><p>Finished when <code>python check.py 5</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="05_geo" hidden>Mark as done</button></div>
-<nav class="turn" aria-label="Before and next"><a href="sorted-sets.html"><span>Before this</span>Sorted sets</a><a href="bits.html"><span>Next</span>Bits</a></nav>
-</main>
-<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#encoding">Encoding</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#distance">Distance</a></li><li><a href="#build-it">Build it</a></li><li><a href="#searching-faster">Searching faster</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+<div class="done"><p>Does <code>python check.py 5</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="05_geo" hidden>Mark as done</button></div>
 </div>
-<footer class="foot"><div class="container foot__in">
-<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
-<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
-</div></footer>
+</article>
+<nav class="pager measure" aria-label="Before and next"><a href="sorted-sets.html"><small>&larr; Before</small>Who is on top</a><a href="bits.html"><small>Next &rarr;</small>A million yes or no answers</a></nav>
+<footer class="footer">
+<span>An independent course, not connected to Redis Ltd. For learning, not for real data.</span>
+<span><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></span>
+</footer>
+</main>
+<script src="assets/site.js" defer></script>
+<script src="assets/figures.js" defer></script>
 </body>
 </html>

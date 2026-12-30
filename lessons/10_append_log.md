@@ -1,157 +1,355 @@
-# 10. Append log
+# 10. Survive a crash
 
-Write down every change, so the data survives a crash.
+Write down every change, so that the data comes back after a restart.
 
-## The idea
+Someone trips over a cable. The computer goes dark, and with it goes every value in memory: the sessions, the queue, the board. Nightowl's first question afterwards is "why was none of this written down?"
 
-Append each command that changes something to a file, in the same format clients use. At startup, read the file and run the commands again. Appending is fast, and your existing parser can read the result.
+So keep a diary. After every command that changes something, add that command to the end of a file. When the server starts, it reads the file from the top and runs the commands again. This file is called the *append-only file*, or AOF.
 
-## Files
+You already have most of the parts. The commands are written in RESP, and `take_command` from chapter 1 can read them back.
 
-With `--appendonly yes`, make a directory inside `--dir`:
+## Three places a write can be
+
+"Written to a file" is less certain than it sounds. The operating system first keeps the data in its own memory and puts it on the disk a little later. To force it onto the disk at once there is `fsync`, and that is slow.
+
+[Figure: What survives?](https://jeyavardhan-l.github.io/creating-redis/append-log.html#crash) Send some writes, then crash the program or cut the power. Compare the three settings for fsync.
+
+If only your program crashes, the operating system still has the data, and nothing is lost. If the power fails, whatever was not on the disk yet is gone. Redis lets the user choose:
+
+| `--appendfsync` | When it syncs | A power cut can cost |
+|---|---|---|
+| `always` | After every write | Almost nothing, and every write is slow |
+| `everysec` | Once a second | About one second of writes |
+| `no` | When the system likes | Everything since then |
+
+`everysec` is the default, and it is what most people want.
+
+## Write what happened, not what was asked
+
+Some commands would mean something else if you ran them again tomorrow:
+
+| The client sent | Write this |
+|---|---|
+| `SET k v EX 10` | `SET k v PXAT` and a clock time |
+| `XADD s * a 1` | `XADD s` with the ID that was chosen |
+| `BLPOP q 0` | `LPOP q`, when it got an item |
+| `SET k v NX`, and it did nothing | Nothing |
+| A key expired | `DEL k` |
+
+That explains the `log_as` lines you have been writing since chapter 2. Now something reads them.
+
+## Step 1: notice a change
+
+The store sets `changed` on every change. Before a command, clear it. Afterwards, look at it. If something changed, pass the command on, or its `log_as` version. This is safer than a list of "commands that write", because a write that did nothing is left out too.
+
+```python replace server.py Server.call
+    def call(self, session, command, words):
+        return self.record(
+            words, lambda: command.function(self, session, *words[1:]))
+
+    def record(self, words, action):
+        """Do something. If it changed the data, pass that on."""
+        self.changed, self.log_as = False, None
+        try:
+            reply = action()
+        except ReplyError as error:
+            reply = error
+        if self.changed:
+            self.changed = False
+            self.propagate(self.log_as or words)
+        return reply
+
+    def propagate(self, words):
+        """One change, for everyone who keeps a copy of the data."""
+        if self.loading:
+            return                  # it came from the file
+        if self.batch is not None:
+            self.batch.append(words)
+            return
+        data = encode_command(words)
+        if self.log:
+            self.log.append(data)
+```
+
+```python extend server.py Server.__init__
+        self.log = None             # the append-only file
+        self.loading = False        # reading data from disk
+        self.batch = None           # changes made by a transaction
+```
+
+```python imports server.py
+from resp import encode_command
+```
+
+```python add resp.py
+def encode_command(words):
+    """A command as a client would send it."""
+    return encode([word if isinstance(word, bytes) else str(word).encode()
+                   for word in words])
+```
+
+A client that was waiting gets its item outside of `call`, so that has to be recorded as well:
+
+```python replace server.py Server.serve_waiting
+    def serve_waiting(self):
+        while self.touched:
+            key = self.touched.pop(0)
+            for connection in list(self.waiting.get(key, [])):
+                reply = self.record(None, connection.wait.attempt)
+                if reply is not None and not isinstance(reply, ReplyError):
+                    connection.end_wait(reply)
+```
+
+And a key that dies of old age leaves a `DEL`:
+
+```python extend server.py Server.key_expired
+        self.propagate([b"DEL", key])
+```
+
+## Step 2: transactions stay whole
+
+A crash in the middle of a transaction must not bring back half of it. Collect its changes first, then write them between `MULTI` and `EXEC`.
+
+```python replace server.py Server.run_queue
+    def run_queue(self, session, queue):
+        """No other client can get in: this never goes back to the loop."""
+        self.batch, replies = [], []
+        for command, words in queue:
+            reply = self.call(session, command, words)
+            if isinstance(reply, Wait):     # nothing may wait in here
+                reply = reply.give_up()
+            replies.append(reply)
+        batch, self.batch = self.batch, None
+        if len(batch) > 1:
+            batch = [[b"MULTI"], *batch, [b"EXEC"]]
+        for words in batch:
+            self.propagate(words)
+        return replies
+```
+
+## Step 3: the file
+
+Redis keeps its log in a folder with a *manifest*, a small text file that names the log files in use. Yours names one:
 
 ```
 appendonlydir/
-  appendonly.aof.manifest
-  appendonly.aof.1.base.rdb      a snapshot to start from (lesson 11)
-  appendonly.aof.1.incr.aof      commands since then
+  appendonly.aof.manifest        file appendonly.aof.1.incr.aof seq 1 type i
+  appendonly.aof.1.incr.aof      the commands
 ```
 
-The manifest is text with one line per file:
+A crash can also leave half a command at the end of the log, because the write itself was cut short. When you load the file, stop after the last command that is complete and not inside an open transaction. Then cut the rest off.
 
-```
-file appendonly.aof.1.incr.aof seq 1 type i
-```
+[Figure: A torn ending](https://jeyavardhan-l.github.io/creating-redis/append-log.html#torn) Drag the slider to the place where the power went out, and see what is kept.
 
-Type `b` is a base and `i` is an incremental log. You can leave the base out until lesson 11. The names come from `--appenddirname` and `--appendfilename`. At startup, follow the manifest instead of guessing names.
+> **Trap.** Do cut the file. If you only skip the broken piece, your next write lands right behind it and makes the whole end unreadable.
 
-`CONFIG GET name` returns `[name, value]`. Support `appendonly`, `appenddirname`, `appendfilename` and `appendfsync`.
+```python new aof.py
+"""The append-only file: every change, in order."""
+import os
+import time
+from pathlib import Path
 
-## Log what happened
+from resp import take_command
 
-Some commands mean something else when they run a second time. Log their effect:
 
-| Client sent | Log |
-|---|---|
-| `SET k v EX 10` | `SET k v PXAT <time in ms>` |
-| `XADD s * a 1` | `XADD s <the real ID> a 1` |
-| `BLPOP q 0` | `LPOP q`, at the moment it gets an item |
-| `SET k v NX` that did nothing | Nothing |
-| A key expired | `DEL k` |
+class AppendLog:
+    def __init__(self, options):
+        self.folder = Path(options.dir) / options.appenddirname
+        self.name = options.appendfilename
+        self.policy = options.appendfsync
+        self.unsynced = False
+        self.last_sync = time.monotonic()
 
-Put a transaction between `MULTI` and `EXEC`, so it is replayed whole or not at all.
+    def open(self, server, session):
+        """Replay what is there, then get ready to add to it."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        manifest = self.folder / f"{self.name}.manifest"
+        if not manifest.exists():
+            first = f"{self.name}.1.incr.aof"
+            (self.folder / first).touch()
+            manifest.write_text(f"file {first} seq 1 type i\n")
+        for name in read_manifest(manifest):
+            replay(self.folder / name, server, session)
+        # No buffer of our own: a crash would lose what is in it.
+        self.file = open(self.folder / name, "ab", buffering=0)
 
-## Expiry during replay
+    def append(self, data):
+        self.file.write(data)
+        self.unsynced = True
+        if self.policy == "always":
+            self.sync()
 
-Suppose the log holds `SET n 1 PXAT <noon>` and `INCR n`, and you restart after noon. If expiry works as usual during the replay, `n` dies before the `INCR`, which then creates a new `n` with no deadline. A dead key has come back to life.
+    def sync(self):
+        os.fsync(self.file.fileno())
+        self.unsynced = False
+        self.last_sync = time.monotonic()
 
-So ignore deadlines while replaying. If a key had expired while the server was running, the log contains its `DEL`. When the replay ends, turn expiry on and the rest sort themselves out.
+    def tick(self):
+        """Called several times a second."""
+        if self.policy == "everysec" and self.unsynced:
+            if time.monotonic() - self.last_sync >= 1:
+                self.sync()
 
-## Step by step
 
-**Log where changes already pass.** Count changes to the data. After each command, compare the count with what it was before. If it moved, append the command, or the version of it that a replay needs.
+def read_manifest(path):
+    """The names of the logs, oldest first."""
+    names = []
+    for line in path.read_text().splitlines():
+        words = line.split()
+        entry = dict(zip(words[::2], words[1::2]))
+        if entry["type"] != "i":
+            raise SystemExit("This log starts from a snapshot, "
+                             "which this server cannot read.")
+        names.append(Path(entry["file"]).name)
+    return names
 
-```text
-client sends        count before   after   written to the log
-SET a 1             0              1       SET a 1
-GET a               1              1       (nothing)
-SET a 2 NX          1              1       (nothing)
-INCR a              1              2       INCR a
-```
 
-This is safer than a list of "write commands", because a write command that did nothing is left out as well.
-
-**Replay with the parser from lesson 1.** Remember the end of the last command that was complete and not inside an open transaction. Everything after that point is the torn part.
-
-```python
-def pack(*args):
-    return b"*%d\r\n" % len(args) + b"".join(b"$%d\r\n%s\r\n" % (len(a), a) for a in args)
-
-def take_command(data, at):
-    """A small parser for this example. Use your own from lesson 1."""
-    end = data.find(b"\r\n", at)
-    if end < 0:
-        return None
-    count, at, args = int(data[at + 1:end]), end + 2, []
-    for _ in range(count):
-        end = data.find(b"\r\n", at)
-        if end < 0:
-            return None
-        size, at = int(data[at + 1:end]), end + 2
-        if len(data) < at + size + 2:
-            return None
-        args.append(data[at:at + size])
-        at += size + 2
-    return args, at
-
-def replay(data, run):
+def replay(path, server, session):
+    data = path.read_bytes()
     at = good = 0
-    inside = False
     while (found := take_command(data, at)) is not None:
-        args, at = found
-        run(args)
-        if args[0] == b"MULTI":
-            inside = True
-        elif args[0] == b"EXEC":
-            inside = False
-        if not inside:
+        words, at = found
+        server.dispatch(session, words)
+        if session.queue is None:   # not inside a transaction
             good = at
-    return good                   # cut the file to this length
-
-complete = pack(b"SET", b"a", b"1")
-torn = pack(b"MULTI") + pack(b"SET", b"a", b"2") + pack(b"SET", b"b", b"1")[:-4]
-seen = []
-assert replay(complete, seen.append) == len(complete)
-assert replay(complete + torn, seen.append) == len(complete)
+    if good < len(data):
+        print(f"Dropping {len(data) - good} bytes of an unfinished write")
+        os.truncate(path, good)
 ```
 
-`run` should be your normal dispatch function with a session of its own. Then `MULTI` queues as usual, and the unfinished transaction never runs.
+`replay` uses the normal `dispatch`. So `MULTI` queues as usual, and an unfinished transaction never runs.
 
-**Do not log during a replay.** Otherwise the file doubles at every start.
+## Step 4: time stands still while loading
 
-**Open the file without a buffer.** Many languages keep written data in your program's own memory for a while, and a crash loses it. In Python, `open(path, "ab", buffering=0)` hands each write to the operating system at once.
+Imagine this log: `SET n 1 PXAT <noon>`, then `INCR n`. You restart after noon. If deadlines counted during the replay, `n` would die before the `INCR`, and `INCR` would create a new `n` without a deadline. A dead key would come back to life.
 
-## How safe is a write?
+So ignore deadlines while loading. If a key had expired while the server was running, the log contains its `DEL`. Afterwards, the clock counts again.
 
-Writing to a file puts data in the operating system's memory. If your program crashes, it is safe. If the power fails, it may not be. `fsync` forces it to disk, and is slow. `--appendfsync` lets the user choose:
+```python extend store.py Store.__init__
+        self.ignore_deadlines = False
+```
 
-| Value | You can lose |
-|---|---|
-| `always` | Very little: each write is synced |
-| `everysec` (default) | About one second |
-| `no` | Whatever the system had not written yet |
+```python replace store.py Store.is_expired
+    def is_expired(self, key):
+        if self.ignore_deadlines:
+            return False
+        deadline = self.deadlines.get(key)
+        return deadline is not None and deadline <= now_ms()
+```
 
-## A torn last write
+## Step 5: connect it
 
-A crash can leave half a command at the end. On loading, cut the file back to the last complete command, or to before an unfinished `MULTI`, and say so. Do cut it: if you only skip the piece, your next append lands right after it and ruins the file.
+Load before you listen, so that no client sees a half-filled server.
 
-## Check
+```python inside server.py Server
+    def load(self):
+        """Fill the store from disk."""
+        self.loading = self.store.ignore_deadlines = True
+        if self.options.appendonly == "yes":
+            log = AppendLog(self.options)
+            log.open(self, Session())
+            self.log = log
+        self.loading = self.store.ignore_deadlines = False
+```
 
-The tests kill your server without warning, then start it again.
+```python imports server.py
+from aof import AppendLog
+```
+
+```python replace server.py Server.serve
+    async def serve(self):
+        self.load()
+        loop = asyncio.get_running_loop()
+        listener = await loop.create_server(
+            lambda: Connection(self), "127.0.0.1", self.options.port)
+        print(f"Ready on port {self.options.port}", flush=True)
+        self.tasks = [asyncio.create_task(self.housekeeping())]
+        await listener.serve_forever()
+```
+
+```python replace server.py Server.housekeeping
+    async def housekeeping(self):
+        while True:
+            await asyncio.sleep(0.1)
+            self.store.sweep()
+            if self.log:
+                self.log.tick()
+```
+
+```python extend main.py add_options
+    parser.add_argument("--appendonly", choices=["yes", "no"], default="no")
+    parser.add_argument("--appenddirname", default="appendonlydir")
+    parser.add_argument("--appendfilename", default="appendonly.aof")
+    parser.add_argument("--appendfsync", default="everysec",
+                        choices=["always", "everysec", "no"])
+```
+
+Clients can ask for these settings with `CONFIG GET`:
+
+```python add basic.py
+VISIBLE = {"port", "dir", "dbfilename", "appendonly", "appenddirname",
+           "appendfilename", "appendfsync"}
+
+
+@command("CONFIG", 2, MANY)
+def config(server, session, action, *names):
+    if action.upper() != b"GET":
+        raise ReplyError("ERR only CONFIG GET is supported")
+    reply = []
+    for name in names:
+        text = name.decode("latin-1").lower()
+        if text in VISIBLE:
+            reply += [name, str(getattr(server.options, text, ""))]
+    return reply
+```
+
+```python imports basic.py
+from resp import ReplyError
+```
+
+## See it work
+
+This time start the server with a log:
+
+```
+python workspace/main.py --appendonly yes --dir workspace
+```
+
+```
+python talk.py
+6379> SET stock 12
+OK
+6379> DECR stock
+(number) 11
+```
+
+Now stop the server with Ctrl+C, start it again with the same command, and ask for `stock`. Then open the file in `workspace/appendonlydir` with a text editor. You can read every word of it.
 
 ```
 python check.py 10
 ```
 
+The checker kills your server without warning and starts it again.
+
+## Say it out loud
+
+**In:** Redis replied OK to a write, and then the power failed. Is the write safe?
+
+**Out:** It depends on `appendfsync`. With `always` the log is forced onto the disk after each write, so it is safe. With `everysec`, the default, the last second or so may be lost. With `no`, the operating system decides. If only the Redis process crashes, nothing is lost in any of these cases, because the system already has the data.
+
 ## Test yourself
 
-<details><summary>Why log the command after running it, and not before?</summary>
+<details><summary>Why log a command after running it, and not before?</summary>
 
-Only afterwards do you know whether it changed anything, and which ID or item was chosen. The price is a tiny window in which the change is in memory and not in the log. The client has not had its reply at that point, so it was not promised anything.
+Only afterwards do you know whether it changed anything, which ID was chosen and who got the item.
 </details>
 
-<details><summary>The server was killed, not the machine. With appendfsync no, is the last write lost?</summary>
+<details><summary>One counter goes up all day. How long does the log get?</summary>
 
-No. The operating system already has it and will write it to disk. `fsync` protects against the whole machine stopping.
+As long as the number of changes. Redis therefore rewrites its log from time to time: it saves the current data as a new starting point and begins an empty log behind it. The finished server in `reference/` does that with `BGREWRITEAOF`.
 </details>
 
-<details><summary>Why does the log use SET with a clock time instead of the seconds left?</summary>
+<details><summary>Why is nothing logged while the log is being replayed?</summary>
 
-"Ten more seconds" depends on when it is read. After an hour of downtime, the key would live for ten seconds again. A clock time means the same thing whenever it is read.
+The commands are already in the file. Logging them again would double it at every start.
 </details>
-
-## Go further
-
-The log grows forever, even if one counter changes all day. Add `BGREWRITEAOF`: write a snapshot as a new base, start an empty log, and then replace the manifest. Which step decides that the new files count? What happens if you crash just before it, or just after?
-
-Reference: [aof.py](../reference/aof.py), and `propagate` in [server.py](../reference/server.py). Manual: [Persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/).

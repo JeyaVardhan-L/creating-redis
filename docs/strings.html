@@ -1,135 +1,384 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lesson 2: Strings · kvlab</title>
-<meta name="description" content="Store values under keys, count with them, and let them expire.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2. Remember and forget · Build Redis</title>
+<meta name="description" content="Store values under names, count with them, and let them disappear on time.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/strings.html">
-<meta property="og:title" content="Lesson 2: Strings · kvlab">
-<meta property="og:description" content="Store values under keys, count with them, and let them expire.">
+<meta property="og:title" content="2. Remember and forget · Build Redis">
+<meta property="og:description" content="Store values under names, count with them, and let them disappear on time.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/strings.html">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
-<link rel="stylesheet" href="style.css">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><div class="container bar__in">
-<a class="brand" href="index.html">kvlab</a>
-<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
-<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
-</div></header>
-<div class="container read">
-<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html" aria-current="page"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
-<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html" aria-current="page"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
-<main id="main" class="prose">
-<h1>Strings</h1>
-<p>Store values under keys, count with them, and let them expire.</p>
-<h2 id="the-idea">The idea</h2>
-<p>At heart the server is one dictionary from key to value. A second dictionary holds deadlines for the few keys that have one. Keeping deadlines apart means keys without one cost nothing extra.</p>
-<p>A deadline is a point in time, not a duration. Turn “in 10 seconds” into a clock time as soon as it arrives. You will be glad of this in lesson 10, when a value is loaded an hour after it was written.</p>
-<p>There are two ways to remove expired keys, and you want both:</p>
-<ul><li>On access: before using a key, check its deadline. This makes the answers correct.</li><li>In the background: a few times a second, look at some keys that have deadlines and drop the dead ones. This frees memory nobody asks about.</li></ul>
-<p>Route every read through one function that does the check. If commands look in the dictionary directly, one of them will forget.</p>
-<h2 id="what-happens-to-one-key">What happens to one key</h2>
-<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>time      command               data             deadlines
-12:00:00  SET code 1234 EX 10   code = 1234      code = 12:00:10
-12:00:04  GET code              code = 1234      code = 12:00:10     replies 1234
-12:00:12  GET code              (removed)        (removed)           replies null
-</code></pre></div>
-<p>Between 12:00:10 and 12:00:12 the key was still in memory, although it was already dead. No client could tell, because the only way to look at it is through the function that checks.</p>
-<h2 id="build-it">Build it</h2>
-<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>SET key value</code></td><td><code>OK</code>. Replaces any type and clears an old deadline</td></tr><tr><td><code>SET ... EX s</code> / <code>PX ms</code></td><td>Also sets a deadline. Zero or less is an error</td></tr><tr><td><code>SET ... NX</code> / <code>XX</code></td><td>Only if the key is missing / present. Otherwise null</td></tr><tr><td><code>GET key</code></td><td>The value, or null</td></tr><tr><td><code>DEL key...</code></td><td>How many keys were removed</td></tr><tr><td><code>EXISTS key...</code></td><td>How many exist. A key named twice counts twice</td></tr><tr><td><code>TYPE key</code></td><td><code>string</code>, or <code>none</code></td></tr><tr><td><code>KEYS pattern</code></td><td>Matching keys, where <code>*</code> matches anything</td></tr><tr><td><code>EXPIRE key s</code>, <code>PERSIST key</code></td><td>1 if it changed something, otherwise 0</td></tr><tr><td><code>TTL key</code>, <code>PTTL key</code></td><td>Time left. -1 with no deadline, -2 with no key</td></tr><tr><td><code>INCR</code>, <code>DECR</code>, <code>INCRBY key n</code></td><td>The new number. A missing key counts as 0</td></tr></tbody></table></div>
-<p>Counters are ordinary strings that hold decimal digits. The range is a signed 64-bit integer; going past it is an error, and so is text that is not a whole number. Counting keeps the deadline.</p>
-<h2 id="step-by-step">Step by step</h2>
-<p><strong>One door to the data.</strong> Every command goes through <code>get</code>, <code>put</code> and <code>remove</code>. In later lessons these are where you wake waiting clients, mark watched keys and write the log.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> time
+<header class="topbar">
+<a class="brand" href="index.html">Build Redis <span>/ field guide</span></a>
+<nav class="nav" aria-label="Main"><a href="index.html">Guide</a><a href="story.html" class="opt">Story</a><a href="commands.html">Commands</a><a href="test.html">Test</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+</header>
+<main class="page" id="main">
+<div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
+<div class="divider">02 &middot; Remember and forget</div>
+<article>
+<header class="chapter-head"><span class="num">CHAPTER 02</span><h1>Remember and forget</h1><p class="lede">Store values under names, count with them, and let them disappear on time.</p></header>
+<div class="prose">
+<details class="jump"><summary>On this page</summary><ol><li><a href="#a-deadline-is-a-moment-not-a-duration">A deadline is a moment, not a duration</a></li><li><a href="#step-1-one-door-to-the-data">Step 1: one door to the data</a></li><li><a href="#step-2-read-numbers-strictly">Step 2: read numbers strictly</a></li><li><a href="#step-3-set-and-get">Step 3: SET and GET</a></li><li><a href="#step-4-counters">Step 4: counters</a></li><li><a href="#step-5-the-commands-around-them">Step 5: the commands around them</a></li><li><a href="#step-6-connect-the-store-to-the-server">Step 6: connect the store to the server</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
+<p>Nightowl’s front page takes a long time to put together, and it is the same for everyone. So the web server wants to say “remember this page under the name <code>front</code>, for 60 seconds”. It also wants to count visitors.</p>
+<p>Both need the same thing: a dictionary from <em>key</em> to <em>value</em>. That dictionary is the heart of Redis. Everything after this chapter is a new kind of value or a new way to protect the dictionary.</p>
+<h2 id="a-deadline-is-a-moment-not-a-duration">A deadline is a moment, not a duration</h2>
+<p>Most keys live until they are deleted. A few have a deadline. Keep the deadlines in a second dictionary, so that keys without one cost nothing extra.</p>
+<p>When a client says “for 10 seconds”, turn that into a clock time straight away. “Ten seconds” means something different each time you look at it. “12:00:10” does not.</p>
+<figure class="fig" id="expiry"><span class="fig-label">FIG_005</span><div class="fig-body" data-fig="expiry"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>The life of one key</b> The key gets ten seconds to live. Let the clock run past its deadline, press GET, and compare what the client sees with what is still in memory. Then switch off one of the two cleaners.</figcaption></figure>
+<p>There are two cleaners, and you need both:</p>
+<ul><li><strong>On access.</strong> Before anybody uses a key, check its deadline. This makes every answer correct.</li><li><strong>In the background.</strong> A few times a second, look at some keys that have deadlines and remove the dead ones. This frees memory that nobody asks about.</li></ul>
+<h2 id="step-1-one-door-to-the-data"><span class="step">Step 1</span>One door to the data</h2>
+<p>Put both dictionaries in a class and let every command go through it. If commands looked into the dictionary directly, one of them would sooner or later forget to check the deadline.</p>
+<div class="excerpt"><header><span><b>store.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="store.py: New file"><code data-code><span class="tk-s">"""The data, and the deadlines of the keys that have one."""</span>
+<span class="tk-k">import</span> random
+<span class="tk-k">import</span> time
 
-<span class="k">def</span> now_ms():
-    <span class="k">return</span> time.time_ns() // 1_000_000
+<span class="tk-k">from</span> resp <span class="tk-k">import</span> ReplyError
 
-<span class="k">class</span> Keyspace:
-    <span class="k">def</span> __init__(self):
+WRONGTYPE = (<span class="tk-s">"WRONGTYPE Operation against a key holding "</span>
+             <span class="tk-s">"the wrong kind of value"</span>)
+KINDS = {bytes: <span class="tk-s">"string"</span>}           <span class="tk-c"># later chapters add their own</span>
+
+
+<span class="tk-k">def</span> now_ms():
+    <span class="tk-k">return</span> time.time_ns() // 1_000_000
+
+
+<span class="tk-k">class</span> Store:
+    <span class="tk-k">def</span> __init__(self, on_change, on_expire):
         self.data = {}
-        self.deadlines = {}
+        self.deadlines = {}         <span class="tk-c"># key -&gt; clock time in milliseconds</span>
+        self.on_change = on_change  <span class="tk-c"># called after a key has changed</span>
+        self.on_expire = on_expire  <span class="tk-c"># called after a key died of old age</span>
 
-    <span class="k">def</span> get(self, key):
+    <span class="tk-k">def</span> is_expired(self, key):
         deadline = self.deadlines.get(key)
-        <span class="k">if</span> deadline <span class="k">is</span> <span class="k">not</span> <span class="k">None</span> <span class="k">and</span> deadline &lt;= now_ms():
-            self.remove(key)
-        <span class="k">return</span> self.data.get(key)
+        <span class="tk-k">return</span> deadline <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> deadline &lt;= now_ms()
 
-    <span class="k">def</span> put(self, key, value, keep_deadline=<span class="k">False</span>):
+    <span class="tk-k">def</span> get(self, key, kind=<span class="tk-k">None</span>):
+        <span class="tk-s">"""The value, or None. Checks the deadline on the way."""</span>
+        <span class="tk-k">if</span> self.is_expired(key):
+            self.drop(key)
+            self.on_expire(key)
+        value = self.data.get(key)
+        <span class="tk-k">if</span> value <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> kind <span class="tk-k">and</span> <span class="tk-k">not</span> isinstance(value, kind):
+            <span class="tk-k">raise</span> ReplyError(WRONGTYPE)
+        <span class="tk-k">return</span> value
+
+    <span class="tk-k">def</span> put(self, key, value, keep_deadline=<span class="tk-k">False</span>):
         self.data[key] = value
-        <span class="k">if</span> <span class="k">not</span> keep_deadline:
-            self.deadlines.pop(key, <span class="k">None</span>)
+        <span class="tk-k">if</span> <span class="tk-k">not</span> keep_deadline:
+            self.deadlines.pop(key, <span class="tk-k">None</span>)
+        self.on_change(key)
 
-    <span class="k">def</span> remove(self, key):
-        self.deadlines.pop(key, <span class="k">None</span>)
-        <span class="k">return</span> self.data.pop(key, <span class="k">None</span>) <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>
+    <span class="tk-k">def</span> set_deadline(self, key, deadline):
+        <span class="tk-k">if</span> deadline <span class="tk-k">is</span> <span class="tk-k">None</span>:
+            self.deadlines.pop(key, <span class="tk-k">None</span>)
+        <span class="tk-k">else</span>:
+            self.deadlines[key] = deadline
+        self.on_change(key)
 
-keys = Keyspace()
-keys.put(<span class="s">b"code"</span>, <span class="s">b"1234"</span>)
-keys.deadlines[<span class="s">b"code"</span>] = now_ms() - 1      <span class="c"># one millisecond ago</span>
-<span class="k">assert</span> keys.get(<span class="s">b"code"</span>) <span class="k">is</span> <span class="k">None</span>
-<span class="k">assert</span> <span class="s">b"code"</span> <span class="k">not</span> <span class="k">in</span> keys.data
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p><strong>Read numbers strictly.</strong> Decide what is allowed first, then convert.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> re
+    <span class="tk-k">def</span> drop(self, key):
+        <span class="tk-k">del</span> self.data[key]
+        self.deadlines.pop(key, <span class="tk-k">None</span>)
 
-<span class="k">def</span> whole_number(text):
-    <span class="k">if</span> <span class="k">not</span> re.fullmatch(<span class="s">rb"0|-?[1-9][0-9]{0,18}"</span>, text):
-        <span class="k">raise</span> ValueError(<span class="s">"ERR value is not an integer or out of range"</span>)
+    <span class="tk-k">def</span> delete(self, key):
+        <span class="tk-k">if</span> self.get(key) <span class="tk-k">is</span> <span class="tk-k">None</span>:
+            <span class="tk-k">return</span> <span class="tk-k">False</span>
+        self.drop(key)
+        self.on_change(key)
+        <span class="tk-k">return</span> <span class="tk-k">True</span>
+
+    <span class="tk-k">def</span> live_keys(self):
+        <span class="tk-k">return</span> [k <span class="tk-k">for</span> k <span class="tk-k">in</span> list(self.data) <span class="tk-k">if</span> self.get(k) <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span>]
+
+    <span class="tk-k">def</span> clear(self):
+        <span class="tk-k">for</span> key <span class="tk-k">in</span> list(self.data):
+            self.drop(key)
+            self.on_change(key)
+
+    <span class="tk-k">def</span> sweep(self):
+        <span class="tk-s">"""The background cleaner. Looks at 20 keys at a time."""</span>
+        <span class="tk-k">while</span> self.deadlines:
+            size = min(20, len(self.deadlines))
+            sample = random.sample(list(self.deadlines), size)
+            dead = [key <span class="tk-k">for</span> key <span class="tk-k">in</span> sample <span class="tk-k">if</span> self.is_expired(key)]
+            <span class="tk-k">for</span> key <span class="tk-k">in</span> dead:
+                self.get(key)
+            <span class="tk-k">if</span> len(dead) * 4 &lt; size:
+                <span class="tk-k">return</span>
+</code></pre></div>
+<p><code>sweep</code> looks at a random handful. If a quarter or more of them were dead there are probably many others, so it goes round again. If few were dead, it stops and lets clients have the thread.</p>
+<p><code>on_change</code> and <code>on_expire</code> are doorbells. Nobody answers them yet. From chapter 3 on, other parts of the server will want to know that a key has changed, and this is the single place that knows.</p>
+<h2 id="step-2-read-numbers-strictly"><span class="step">Step 2</span>Read numbers strictly</h2>
+<p>Clients send numbers as text. Python’s <code>int()</code> is friendlier than Redis: it accepts <code>" 1"</code>, <code>"+1"</code> and <code>"1_000"</code>. Decide what is allowed first, then convert.</p>
+<div class="excerpt"><header><span><b>values.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="values.py: New file"><code data-code><span class="tk-s">"""Turning words from the client into numbers, strictly."""</span>
+<span class="tk-k">import</span> re
+
+<span class="tk-k">from</span> resp <span class="tk-k">import</span> ReplyError
+
+NOT_WHOLE = <span class="tk-s">"ERR value is not an integer or out of range"</span>
+SYNTAX = <span class="tk-s">"ERR syntax error"</span>
+SMALLEST, LARGEST = -2**63, 2**63 - 1
+
+
+<span class="tk-k">def</span> whole_number(text, error=NOT_WHOLE):
+    <span class="tk-k">if</span> <span class="tk-k">not</span> re.fullmatch(<span class="tk-s">rb"0|-?[1-9][0-9]{0,18}"</span>, text):
+        <span class="tk-k">raise</span> ReplyError(error)
     number = int(text)
-    <span class="k">if</span> <span class="k">not</span> -2**63 &lt;= number &lt; 2**63:
-        <span class="k">raise</span> ValueError(<span class="s">"ERR value is not an integer or out of range"</span>)
-    <span class="k">return</span> number
+    <span class="tk-k">if</span> <span class="tk-k">not</span> SMALLEST &lt;= number &lt;= LARGEST:
+        <span class="tk-k">raise</span> ReplyError(error)
+    <span class="tk-k">return</span> number
+</code></pre></div>
+<p>The part <code>{0,18}</code> allows 19 digits at most. That turns away a number with a million digits before Python spends time on it.</p>
+<div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> resp <span class="tk-k">import</span> ReplyError
+<span class="tk-k">from</span> values <span class="tk-k">import</span> whole_number
 
-<span class="k">assert</span> whole_number(<span class="s">b"-42"</span>) == -42
-<span class="k">for</span> bad <span class="k">in</span> (<span class="s">b""</span>, <span class="s">b" 1"</span>, <span class="s">b"+1"</span>, <span class="s">b"01"</span>, <span class="s">b"-0"</span>, <span class="s">b"1_000"</span>, <span class="s">b"9223372036854775808"</span>):
-    <span class="k">try</span>:
+<span class="tk-k">assert</span> whole_number(<span class="tk-s">b"-42"</span>) == -42
+<span class="tk-k">for</span> bad <span class="tk-k">in</span> (<span class="tk-s">b""</span>, <span class="tk-s">b" 1"</span>, <span class="tk-s">b"+1"</span>, <span class="tk-s">b"01"</span>, <span class="tk-s">b"-0"</span>, <span class="tk-s">b"1_000"</span>, <span class="tk-s">b"9"</span> * 19):
+    <span class="tk-k">try</span>:
         whole_number(bad)
-    <span class="k">except</span> ValueError:
-        <span class="k">continue</span>
-    <span class="k">raise</span> AssertionError(bad)
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p>The <code>{0,18}</code> matters. It turns away a number with thousands of digits before Python tries to convert it.</p>
-<p><strong>Read the options of SET in a loop.</strong> They can come in any order, and some take a value. Walk through them with an iterator: <code>EX</code> pulls one more item from it. Reject what makes no sense together, such as <code>NX</code> with <code>XX</code>.</p>
-<p><strong>Then the background sweep.</strong> Ten times a second, pick 20 random keys that have deadlines and drop the dead ones. If a quarter or more were dead, go round again at once.</p>
-<h2 id="why-incr-exists">Why INCR exists</h2>
-<p>A client could <code>GET</code> a number, add one and <code>SET</code> it. Two clients doing that together can both read 5 and both write 6. One count is lost. <code>INCR</code> does the whole step inside the server, where nothing can come between.</p>
-<h2 id="where-people-trip">Where people trip</h2>
-<ul><li>Confusing an empty value with a missing one. The first is <code>$0\r\n\r\n</code>, the second <code>$-1\r\n</code>. In languages where empty strings are falsy this slips in easily. The finished server had this bug in <code>INCR</code> until the tests caught it.</li><li>Parsing numbers with a forgiving function. Python’s <code>int()</code> accepts <code>" 1"</code> and <code>"1_000"</code>. Redis does not.</li><li>Forgetting that a plain <code>SET</code> clears the deadline.</li></ul>
-<h2 id="check">Check</h2>
-<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 2
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+    <span class="tk-k">except</span> ReplyError:
+        <span class="tk-k">continue</span>
+    <span class="tk-k">raise</span> AssertionError(bad)
+</code></pre></div>
+<h2 id="step-3-set-and-get"><span class="step">Step 3</span>SET and GET</h2>
+<p><code>SET</code> takes options in any order, so walk through them one at a time. <code>EX</code> and <code>PX</code> use up one more word, the amount.</p>
+<div class="excerpt"><header><span><b>strings.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="strings.py: New file"><code data-code><span class="tk-s">"""Plain values, counters and deadlines."""</span>
+<span class="tk-k">import</span> fnmatch
+
+<span class="tk-k">from</span> commands <span class="tk-k">import</span> MANY, command
+<span class="tk-k">from</span> resp <span class="tk-k">import</span> OK, ReplyError, Status
+<span class="tk-k">from</span> store <span class="tk-k">import</span> KINDS, now_ms
+<span class="tk-k">from</span> values <span class="tk-k">import</span> LARGEST, SMALLEST, SYNTAX, whole_number
+
+
+<span class="tk-k">def</span> deadline_from(amount, unit):
+    <span class="tk-s">"""A clock time from EX 10, PX 500 or PXAT &lt;time&gt;."""</span>
+    scale = 1000 <span class="tk-k">if</span> unit == <span class="tk-s">b"EX"</span> <span class="tk-k">else</span> 1
+    start = 0 <span class="tk-k">if</span> unit == <span class="tk-s">b"PXAT"</span> <span class="tk-k">else</span> now_ms()
+    deadline = start + amount * scale
+    <span class="tk-k">if</span> <span class="tk-k">not</span> SMALLEST &lt;= deadline &lt;= LARGEST:
+        <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR invalid expire time"</span>)
+    <span class="tk-k">return</span> deadline
+
+
+@command(<span class="tk-s">"SET"</span>, 2, MANY, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> set_value(server, session, key, value, *options):
+    condition = deadline = <span class="tk-k">None</span>
+    options = list(options)
+    <span class="tk-k">while</span> options:
+        option = options.pop(0).upper()
+        <span class="tk-k">if</span> option <span class="tk-k">in</span> (<span class="tk-s">b"NX"</span>, <span class="tk-s">b"XX"</span>) <span class="tk-k">and</span> condition <span class="tk-k">is</span> <span class="tk-k">None</span>:
+            condition = option
+        <span class="tk-k">elif</span> option <span class="tk-k">in</span> (<span class="tk-s">b"EX"</span>, <span class="tk-s">b"PX"</span>, <span class="tk-s">b"PXAT"</span>) <span class="tk-k">and</span> options <span class="tk-k">and</span> <span class="tk-k">not</span> deadline:
+            amount = whole_number(options.pop(0))
+            <span class="tk-k">if</span> amount &lt;= 0:
+                <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR invalid expire time in 'set' command"</span>)
+            deadline = deadline_from(amount, option)
+        <span class="tk-k">else</span>:
+            <span class="tk-k">raise</span> ReplyError(SYNTAX)
+    exists = server.store.get(key) <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span>
+    <span class="tk-k">if</span> (condition == <span class="tk-s">b"NX"</span> <span class="tk-k">and</span> exists) <span class="tk-k">or</span> (condition == <span class="tk-s">b"XX"</span> <span class="tk-k">and</span> <span class="tk-k">not</span> exists):
+        <span class="tk-k">return</span> <span class="tk-k">None</span>
+    server.store.put(key, value)
+    server.log_as = [<span class="tk-s">b"SET"</span>, key, value]
+    <span class="tk-k">if</span> deadline:
+        server.store.set_deadline(key, deadline)
+        server.log_as += [<span class="tk-s">b"PXAT"</span>, deadline]
+    <span class="tk-k">return</span> OK
+
+
+@command(<span class="tk-s">"GET"</span>, 1)
+<span class="tk-k">def</span> get(server, session, key):
+    <span class="tk-k">return</span> server.store.get(key, bytes)
+</code></pre></div>
+<p><code>NX</code> means “only if the key is new” and <code>XX</code> means “only if it exists”.</p>
+<p>The lines with <code>log_as</code> do nothing useful today. In chapter 10 the server writes a diary of every change, and there “in 10 seconds” would be the wrong thing to write down. This is where the clock time is known, so it is noted here.</p>
+<h2 id="step-4-counters"><span class="step">Step 4</span>Counters</h2>
+<figure class="fig" id="lost"><span class="fig-label">FIG_006</span><div class="fig-body" data-fig="lost"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Two visitors at the same moment</b> Step through two web servers that both count a visit. Then switch to INCR and step through it again.</figcaption></figure>
+<p>A client could read a number, add one and store it. When two clients do that together, one of the visits gets lost. <code>INCR</code> does the whole step inside the server, where nothing can come between.</p>
+<p>A counter is an ordinary value that happens to hold digits.</p>
+<div class="excerpt"><header><span><b>strings.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="strings.py: Add to the end"><code data-code><span class="tk-k">def</span> add(server, key, amount):
+    text = server.store.get(key, bytes)
+    total = (0 <span class="tk-k">if</span> text <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">else</span> whole_number(text)) + amount
+    <span class="tk-k">if</span> <span class="tk-k">not</span> SMALLEST &lt;= total &lt;= LARGEST:
+        <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR increment or decrement would overflow"</span>)
+    server.store.put(key, <span class="tk-s">b"%d"</span> % total, keep_deadline=<span class="tk-k">True</span>)
+    <span class="tk-k">return</span> total
+
+
+@command(<span class="tk-s">"INCR"</span>, 1, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> incr(server, session, key):
+    <span class="tk-k">return</span> add(server, key, 1)
+
+
+@command(<span class="tk-s">"DECR"</span>, 1, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> decr(server, session, key):
+    <span class="tk-k">return</span> add(server, key, -1)
+
+
+@command(<span class="tk-s">"INCRBY"</span>, 2, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> incrby(server, session, key, amount):
+    <span class="tk-k">return</span> add(server, key, whole_number(amount))
+</code></pre></div>
+<div class="trap"><p><strong>Trap.</strong> Write <code>text is None</code>, and not <code>if not text</code>. An empty value is a value. <code>if not text</code> would treat <code>""</code> as a missing key and count from zero.</p></div>
+<h2 id="step-5-the-commands-around-them"><span class="step">Step 5</span>The commands around them</h2>
+<div class="excerpt"><header><span><b>strings.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="strings.py: Add to the end"><code data-code>@command(<span class="tk-s">"DEL"</span>, 1, MANY, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> delete(server, session, *keys):
+    <span class="tk-k">return</span> sum(server.store.delete(key) <span class="tk-k">for</span> key <span class="tk-k">in</span> keys)
+
+
+@command(<span class="tk-s">"EXISTS"</span>, 1, MANY)
+<span class="tk-k">def</span> exists(server, session, *keys):
+    <span class="tk-k">return</span> sum(server.store.get(key) <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">for</span> key <span class="tk-k">in</span> keys)
+
+
+@command(<span class="tk-s">"TYPE"</span>, 1)
+<span class="tk-k">def</span> type_(server, session, key):
+    value = server.store.get(key)
+    <span class="tk-k">return</span> Status(<span class="tk-s">"none"</span> <span class="tk-k">if</span> value <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">else</span> KINDS[type(value)])
+
+
+@command(<span class="tk-s">"KEYS"</span>, 1)
+<span class="tk-k">def</span> keys(server, session, pattern):
+    pattern = pattern.decode(<span class="tk-s">"latin-1"</span>)
+    <span class="tk-k">return</span> [key <span class="tk-k">for</span> key <span class="tk-k">in</span> server.store.live_keys()
+            <span class="tk-k">if</span> fnmatch.fnmatchcase(key.decode(<span class="tk-s">"latin-1"</span>), pattern)]
+
+
+@command(<span class="tk-s">"DBSIZE"</span>, 0)
+<span class="tk-k">def</span> dbsize(server, session):
+    <span class="tk-k">return</span> len(server.store.live_keys())
+
+
+@command(<span class="tk-s">"FLUSHALL"</span>, 0, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> flushall(server, session):
+    server.store.clear()
+    <span class="tk-k">return</span> OK
+
+
+<span class="tk-k">def</span> expire_at(server, key, deadline):
+    <span class="tk-k">if</span> server.store.get(key) <span class="tk-k">is</span> <span class="tk-k">None</span>:
+        <span class="tk-k">return</span> 0
+    server.store.set_deadline(key, deadline)
+    server.log_as = [<span class="tk-s">b"PEXPIREAT"</span>, key, deadline]
+    <span class="tk-k">return</span> 1
+
+
+@command(<span class="tk-s">"EXPIRE"</span>, 2, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> expire(server, session, key, seconds):
+    <span class="tk-k">return</span> expire_at(server, key, deadline_from(whole_number(seconds), <span class="tk-s">b"EX"</span>))
+
+
+@command(<span class="tk-s">"PEXPIREAT"</span>, 2, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> pexpireat(server, session, key, moment):
+    <span class="tk-k">return</span> expire_at(server, key, whole_number(moment))
+
+
+@command(<span class="tk-s">"PERSIST"</span>, 1, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> persist(server, session, key):
+    <span class="tk-k">if</span> server.store.get(key) <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">or</span> key <span class="tk-k">not</span> <span class="tk-k">in</span> server.store.deadlines:
+        <span class="tk-k">return</span> 0
+    server.store.set_deadline(key, <span class="tk-k">None</span>)
+    <span class="tk-k">return</span> 1
+
+
+@command(<span class="tk-s">"PTTL"</span>, 1)
+<span class="tk-k">def</span> pttl(server, session, key):
+    <span class="tk-k">if</span> server.store.get(key) <span class="tk-k">is</span> <span class="tk-k">None</span>:
+        <span class="tk-k">return</span> -2
+    deadline = server.store.deadlines.get(key)
+    <span class="tk-k">return</span> -1 <span class="tk-k">if</span> deadline <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">else</span> max(deadline - now_ms(), 0)
+
+
+@command(<span class="tk-s">"TTL"</span>, 1)
+<span class="tk-k">def</span> ttl(server, session, key):
+    left = pttl(server, session, key)
+    <span class="tk-k">return</span> left <span class="tk-k">if</span> left &lt; 0 <span class="tk-k">else</span> (left + 500) // 1000
+</code></pre></div>
+<p><code>TTL</code> means <em>time to live</em>. It answers -1 for a key without a deadline and -2 for a key that does not exist.</p>
+<h2 id="step-6-connect-the-store-to-the-server"><span class="step">Step 6</span>Connect the store to the server</h2>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the imports"><code data-code><span class="tk-k">from</span> store <span class="tk-k">import</span> Store
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.__init__"><span class="ctx">class Server:
+    def __init__(self, options):
+        ...
+</span><code data-code>        self.store = Store(self.key_changed, self.key_expired)
+        self.changed = <span class="tk-k">False</span>        <span class="tk-c"># has a command changed anything?</span>
+        self.log_as = <span class="tk-k">None</span>          <span class="tk-c"># chapter 10 reads this</span>
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the class Server</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the class Server"><span class="ctx">class Server:
+    ...
+</span><code data-code>    <span class="tk-k">def</span> key_changed(self, key):
+        <span class="tk-s">"""The store calls this after every change."""</span>
+        self.changed = <span class="tk-k">True</span>
+
+    <span class="tk-k">def</span> key_expired(self, key):
+        <span class="tk-s">"""The store calls this when a key has died of old age."""</span>
+
+    <span class="tk-k">async</span> <span class="tk-k">def</span> housekeeping(self):
+        <span class="tk-k">while</span> <span class="tk-k">True</span>:
+            <span class="tk-k">await</span> asyncio.sleep(0.1)
+            self.store.sweep()
+</code></pre></div>
+<p>The background cleaner needs to be started next to the listener:</p>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.serve</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.serve"><code data-code>    <span class="tk-k">async</span> <span class="tk-k">def</span> serve(self):
+        loop = asyncio.get_running_loop()
+        listener = <span class="tk-k">await</span> loop.create_server(
+            <span class="tk-k">lambda</span>: Connection(self), <span class="tk-s">"127.0.0.1"</span>, self.options.port)
+        print(<span class="tk-s">f"</span><span class="tk-s">Ready on port </span>{self.options.port}<span class="tk-s">"</span>, flush=<span class="tk-k">True</span>)
+        self.tasks = [asyncio.create_task(self.housekeeping())]
+        <span class="tk-k">await</span> listener.serve_forever()
+</code></pre></div>
+<p>And the new commands have to be loaded:</p>
+<div class="excerpt"><header><span><b>main.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Add to the imports"><code data-code><span class="tk-k">import</span> strings
+</code></pre></div>
+<h2 id="see-it-work">See it work</h2>
+<p>Restart your server, then:</p>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
+6379&gt; SET front "&lt;h1&gt;Tonight&lt;/h1&gt;" EX 10
+OK
+6379&gt; TTL front
+(number) 8
+6379&gt; GET front
+"&lt;h1&gt;Tonight&lt;/h1&gt;"
+</code></pre></div>
+<p>Wait a few seconds and ask again. You get <code>(nothing)</code>.</p>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 2
+</code></pre></div>
+<h2 id="say-it-out-loud">Say it out loud</h2>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">How does Redis delete expired keys without a timer for each one?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">In two ways. Every read checks the deadline first, so a client never sees a dead key. And several times a second the server takes a small random sample of the keys that have deadlines and removes the dead ones, repeating while many of them are dead. The first keeps answers right, the second gives the memory back.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
-<details><summary>Why is checking on access not enough by itself?</summary>
-<p>The answers would be right, but a key that nobody asks for again would stay in memory forever. Think of login sessions: most are never read after they expire.</p>
+<details><summary>Is checking on access not enough?</summary>
+<p>The answers would be right. But a key that nobody asks for again would stay in memory forever. Think of login sessions: most are never read after they expire.</p>
 </details>
-<details><summary>Why is the background sweep not enough by itself?</summary>
-<p>It runs now and then and looks at a sample. A key could be read after its deadline and before the sweep reaches it, and the client would get a value that should be gone.</p>
+<details><summary>Should INCR keep the deadline of a key?</summary>
+<p>Yes. It changes the value of the same key. That makes a simple rate limit possible: count requests in a key that disappears after a minute.</p>
 </details>
-<details><summary>Should INCR on a key with 50 seconds left keep the deadline?</summary>
-<p>Yes. It changes the value of the same key. This is what makes simple rate limits work: count requests in a key that disappears after a minute.</p>
+<details><summary>Why does a plain SET remove the old deadline?</summary>
+<p>It stores a new value, and the old deadline belonged to the old one. Forgetting this leads to values that vanish for no visible reason.</p>
 </details>
-<h2 id="go-further">Go further</h2>
-<p>Your background sweep must not stall the server when a million keys expire together. Look at a small sample and go again only if many of them were dead. Why is sampling good enough here?</p>
-<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/keyspace.py">keyspace.py</a>, <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/strings.py">strings.py</a>. Manual: <a href="https://redis.io/docs/latest/commands/set/">SET</a>, <a href="https://redis.io/docs/latest/commands/expire/">EXPIRE</a>.</p>
-<div class="done"><p>Finished when <code>python check.py 2</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="02_strings" hidden>Mark as done</button></div>
-<nav class="turn" aria-label="Before and next"><a href="protocol.html"><span>Before this</span>Protocol</a><a href="lists.html"><span>Next</span>Lists</a></nav>
-</main>
-<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#what-happens-to-one-key">What happens to one key</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#why-incr-exists">Why INCR exists</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+<div class="done"><p>Does <code>python check.py 2</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="02_strings" hidden>Mark as done</button></div>
 </div>
-<footer class="foot"><div class="container foot__in">
-<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
-<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
-</div></footer>
+</article>
+<nav class="pager measure" aria-label="Before and next"><a href="protocol.html"><small>&larr; Before</small>The first conversation</a><a href="lists.html"><small>Next &rarr;</small>Wait for work</a></nav>
+<footer class="footer">
+<span>An independent course, not connected to Redis Ltd. For learning, not for real data.</span>
+<span><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></span>
+</footer>
+</main>
+<script src="assets/site.js" defer></script>
+<script src="assets/figures.js" defer></script>
 </body>
 </html>

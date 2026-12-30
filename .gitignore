@@ -3,3 +3,4 @@ __pycache__/
 *.rdb
 appendonlydir/
 .hallmark/
+checkpoints/

@@ -8,7 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,8 +16,8 @@ jobs:
           python-version: "3.12"
       - name: The finished server passes every lesson
         run: python check.py --reference --all-failures --jobs 2
-      - name: Every snippet in the lessons runs
-        run: python -m unittest tests.extra.test_snippets
+      - name: Following the guide gives a working server after every chapter
+        run: python -m unittest tests.extra.test_walkthrough
       - name: Log rewriting works
         run: python -m unittest tests.extra.test_rewrite
         env:

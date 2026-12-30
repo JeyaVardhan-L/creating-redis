@@ -1,112 +1,379 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lesson 12: Replication · kvlab</title>
-<meta name="description" content="Keep a second server up to date with the first. This needs lessons 8 and 11.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>12. A second server · Build Redis</title>
+<meta name="description" content="Keep a copy on another machine that follows every change.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/replication.html">
-<meta property="og:title" content="Lesson 12: Replication · kvlab">
-<meta property="og:description" content="Keep a second server up to date with the first. This needs lessons 8 and 11.">
+<meta property="og:title" content="12. A second server · Build Redis">
+<meta property="og:description" content="Keep a copy on another machine that follows every change.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/replication.html">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
-<link rel="stylesheet" href="style.css">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><div class="container bar__in">
-<a class="brand" href="index.html">kvlab</a>
-<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
-<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
-</div></header>
-<div class="container read">
-<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html" aria-current="page"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
-<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html" aria-current="page"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
-<main id="main" class="prose">
-<h1>Replication</h1>
-<p>Keep a second server up to date with the first. This needs lessons 8 and 11.</p>
-<h2 id="the-idea">The idea</h2>
-<p>You already have both parts. A snapshot copies the data at one moment. The stream of changes from lesson 10 carries it forward. Send a new replica the snapshot, then every write after it, and it stays the same as the master.</p>
-<p>No write may fall between the two. With one thread that is easy: take the snapshot and add the replica to your list in the same step.</p>
-<h2 id="the-conversation">The conversation</h2>
-<p>Start a replica with <code>--replicaof "host port"</code>. It connects and speaks first:</p>
-<div class="table"><table><thead><tr><th scope="col">Replica sends</th><th scope="col">Master answers</th></tr></thead><tbody><tr><td><code>PING</code></td><td><code>+PONG</code></td></tr><tr><td><code>REPLCONF listening-port 6380</code></td><td><code>+OK</code></td></tr><tr><td><code>REPLCONF capa psync2</code></td><td><code>+OK</code></td></tr><tr><td><code>PSYNC ? -1</code></td><td><code>+FULLRESYNC &lt;id&gt; &lt;offset&gt;</code>, then the snapshot</td></tr></tbody></table></div>
-<p>The id is 40 random characters chosen when the master starts. The snapshot is sent as <code>$&lt;length&gt;\r\n</code> and the bytes, with no <code>\r\n</code> after them. After that, writes arrive as ordinary commands on the same connection.</p>
-<p>The end of the snapshot and the first writes often arrive in one packet. Use one buffer for the whole conversation.</p>
-<h2 id="offsets">Offsets</h2>
-<p>Both sides count the bytes of the write stream. The replica counts everything it has handled since the snapshot, including <code>PING</code>s. Comparing the counts shows how far behind it is.</p>
-<p>A replica does not answer the writes it receives. There is one exception: on <code>REPLCONF GETACK *</code> it sends <code>REPLCONF ACK &lt;offset&gt;</code>. The number leaves out that <code>GETACK</code> itself, whose bytes are counted afterwards.</p>
-<h2 id="build-it">Build it</h2>
-<ul><li><code>INFO replication</code> as lines of <code>name:value</code>: <code>role</code> (<code>master</code> or <code>slave</code>), <code>master_replid</code>, <code>master_repl_offset</code>, and on a replica <code>master_link_status</code> (<code>up</code> or <code>down</code>).</li><li>Send every write to every replica, in order, as logged in lesson 10.</li><li>On a replica, refuse writes from normal clients with an error starting <code>READONLY</code>.</li><li><code>WAIT n ms</code>: wait until <code>n</code> replicas have this client’s last write, or time runs out. Reply with how many have it.</li><li>Reconnect when the master goes away.</li></ul>
-<h2 id="counting-offsets">Counting offsets</h2>
-<p>After a full sync at offset 0, the master sends three commands:</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>bytes on the wire              size    replica's count after it
-REPLCONF GETACK *              37      37     answers ACK 0
-PING                           14      51
-SET k v                        27      78
-REPLCONF GETACK *              37      115    answers ACK 78
-</code></pre></div>
-<p>The first answer is 0, because the request is counted only after it has been answered. The second is 78: everything before that request, including the first <code>GETACK</code>.</p>
-<p>You can check the sizes yourself:</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">def</span> pack(*args):
-    <span class="k">return</span> <span class="s">b"*%d\r\n"</span> % len(args) + <span class="s">b""</span>.join(<span class="s">b"$%d\r\n%s\r\n"</span> % (len(a), a) <span class="k">for</span> a <span class="k">in</span> args)
+<header class="topbar">
+<a class="brand" href="index.html">Build Redis <span>/ field guide</span></a>
+<nav class="nav" aria-label="Main"><a href="index.html">Guide</a><a href="story.html" class="opt">Story</a><a href="commands.html">Commands</a><a href="test.html">Test</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+</header>
+<main class="page" id="main">
+<div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
+<div class="divider">12 &middot; A second server</div>
+<article>
+<header class="chapter-head"><span class="num">CHAPTER 12</span><h1>A second server</h1><p class="lede">Keep a copy on another machine that follows every change.</p></header>
+<div class="prose">
+<details class="jump"><summary>On this page</summary><ol><li><a href="#snapshot-first-then-every-change">Snapshot first, then every change</a></li><li><a href="#how-far-behind-is-it">How far behind is it?</a></li><li><a href="#step-1-the-master-s-side">Step 1: the master’s side</a></li><li><a href="#step-2-the-replica-s-side">Step 2: the replica’s side</a></li><li><a href="#step-3-only-one-clock-decides">Step 3: only one clock decides</a></li><li><a href="#step-4-start-following-and-tell-others-about-it">Step 4: start following, and tell others about it</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
+<p>A log protects against a crash, but the site is still down until somebody starts the machine again. And if the disk itself is broken, the log is gone too. Nightowl needs a second server that already has everything.</p>
+<p>The first server is the <em>master</em>: it takes the writes. The second is a <em>replica</em>: it copies them, and clients may read from it.</p>
+<h2 id="snapshot-first-then-every-change">Snapshot first, then every change</h2>
+<p>You already have both parts. The snapshot from chapter 11 gives the new replica everything up to this moment. After that, the replica gets every change, exactly as it goes into the log.</p>
+<figure class="fig" id="handshake"><span class="fig-label">FIG_024</span><div class="fig-body" data-fig="handshake"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>How a replica joins</b> Step through the conversation. The replica speaks first, and the last step never ends.</figcaption></figure>
+<p>There is one danger. A write that happens after the picture is taken, and before the replica is on the list, would be lost. With one thread it is easy to avoid: do both in the same step, and nothing can come between.</p>
+<p>The end of the snapshot and the first changes often arrive in the same read. So the replica uses one buffer for the whole conversation, just like in chapter 1.</p>
+<h2 id="how-far-behind-is-it">How far behind is it?</h2>
+<p>Both sides count the bytes of the changes. The master counts what it has sent, the replica counts what it has done. The number is called the <em>offset</em>. If the two are equal, the copy is up to date.</p>
+<figure class="fig" id="offsets"><span class="fig-label">FIG_025</span><div class="fig-body" data-fig="offsets"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Who has my write?</b> Write something and watch the two replicas catch up. Then slow one down, and ask with WAIT how many have the last write.</figcaption></figure>
+<p>The master answers <code>OK</code> as soon as it has the write itself, without waiting for the replicas. That is fast, but if it dies in the next instant, the write may be lost. A client that cares can send <code>WAIT</code>, which asks “how many copies have this?” and waits a while for the answer.</p>
+<h2 id="step-1-the-master-s-side"><span class="step">Step 1</span>The master’s side</h2>
+<div class="excerpt"><header><span><b>replication.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="replication.py: New file"><code data-code><span class="tk-s">"""Copies on other machines."""</span>
+<span class="tk-k">import</span> asyncio
 
-<span class="k">assert</span> len(pack(<span class="s">b"REPLCONF"</span>, <span class="s">b"GETACK"</span>, <span class="s">b"*"</span>)) == 37
-<span class="k">assert</span> len(pack(<span class="s">b"PING"</span>)) == 14
-<span class="k">assert</span> len(pack(<span class="s">b"SET"</span>, <span class="s">b"k"</span>, <span class="s">b"v"</span>)) == 27
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p>Do not add up sizes after decoding a command. Use the number of bytes your parser consumed. It is always right, and you already have it.</p>
-<h2 id="step-by-step">Step by step</h2>
-<p><strong>The replica is a small state machine.</strong> All its input goes into one buffer. What it does with that depends on the phase.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>greeting    read a line, send the next greeting    until +FULLRESYNC
-snapshot    wait for $&lt;length&gt; and that many bytes, then load them
-following   read a command, run it without replying, add its size to the offset
+<span class="tk-k">import</span> rdb
+<span class="tk-k">from</span> commands <span class="tk-k">import</span> MANY, check, command
+<span class="tk-k">from</span> resp <span class="tk-k">import</span> (NO_REPLY, OK, ReplyError, encode_command, take_command)
+<span class="tk-k">from</span> values <span class="tk-k">import</span> whole_number
+<span class="tk-k">from</span> waiting <span class="tk-k">import</span> Wait
+
+ACKS = object()                     <span class="tk-c"># WAIT waits for this "key"</span>
+NOT_IN_MULTI = {<span class="tk-s">"PSYNC"</span>, <span class="tk-s">"REPLCONF"</span>}
+
+
+@check
+<span class="tk-k">def</span> only_the_master_writes(server, session, name, command):
+    <span class="tk-k">if</span> command.writes <span class="tk-k">and</span> server.master:
+        <span class="tk-k">return</span> <span class="tk-s">"READONLY You can't write against a read only replica."</span>
+    <span class="tk-k">if</span> session.queue <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> name <span class="tk-k">in</span> NOT_IN_MULTI:
+        <span class="tk-k">return</span> <span class="tk-s">f"</span><span class="tk-s">ERR </span>{name}<span class="tk-s"> is not allowed inside a transaction</span><span class="tk-s">"</span>
+
+
+@command(<span class="tk-s">"REPLCONF"</span>, 2, MANY)
+<span class="tk-k">def</span> replconf(server, session, option, value, *more):
+    <span class="tk-k">if</span> option.upper() == <span class="tk-s">b"ACK"</span>:
+        session.connection.acked = whole_number(value)
+        server.touched.append(ACKS)
+        <span class="tk-k">return</span> NO_REPLY
+    <span class="tk-k">return</span> OK
+
+
+@command(<span class="tk-s">"PSYNC"</span>, 2)
+<span class="tk-k">def</span> psync(server, session, known_id, known_offset):
+    <span class="tk-k">if</span> server.master:
+        <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR a replica cannot have replicas here"</span>)
+    <span class="tk-c"># Picture and list in one step. No write can slip in between.</span>
+    picture = rdb.dump(server.store)
+    head = (<span class="tk-s">f"</span><span class="tk-s">+FULLRESYNC </span>{server.repl_id}<span class="tk-s"> </span>{server.offset}<span class="tk-s">\r\n</span><span class="tk-s">"</span>
+            <span class="tk-s">f"</span><span class="tk-s">$</span>{len(picture)}<span class="tk-s">\r\n</span><span class="tk-s">"</span>)
+    session.connection.transport.write(head.encode() + picture)
+    <span class="tk-k">if</span> session.connection <span class="tk-k">not</span> <span class="tk-k">in</span> server.replicas:
+        server.replicas.append(session.connection)
+    <span class="tk-k">return</span> NO_REPLY
+
+
+@command(<span class="tk-s">"WAIT"</span>, 2)
+<span class="tk-k">def</span> wait(server, session, wanted, milliseconds):
+    <span class="tk-k">if</span> server.master:
+        <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR WAIT cannot be used with replica instances."</span>)
+    wanted, milliseconds = whole_number(wanted), whole_number(milliseconds)
+    <span class="tk-k">if</span> milliseconds &lt; 0:
+        <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR timeout is negative"</span>)
+    target = server.last_write
+
+    <span class="tk-k">def</span> count():
+        <span class="tk-k">return</span> sum(replica.acked &gt;= target <span class="tk-k">for</span> replica <span class="tk-k">in</span> server.replicas)
+
+    <span class="tk-k">if</span> count() &gt;= wanted:
+        <span class="tk-k">return</span> count()
+    server.feed_replicas(encode_command([<span class="tk-s">b"REPLCONF"</span>, <span class="tk-s">b"GETACK"</span>, <span class="tk-s">b"*"</span>]))
+    <span class="tk-k">return</span> Wait([ACKS], <span class="tk-k">lambda</span>: count() <span class="tk-k">if</span> count() &gt;= wanted <span class="tk-k">else</span> <span class="tk-k">None</span>,
+                milliseconds / 1000, count)
 </code></pre></div>
-<p><strong>Send one greeting at a time.</strong> Wait for each answer before you send the next.</p>
-<p><strong>The master joins the replica to its list in the same step as the snapshot.</strong> No event loop turn may come between these lines:</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code>snapshot = dump(keys)                       <span class="c"># may drop expired keys, so do it first</span>
-header = <span class="s">f"</span><span class="s">+FULLRESYNC </span>{my_id}<span class="s"> </span>{offset}<span class="s">\r\n$</span>{len(snapshot)}<span class="s">\r\n</span><span class="s">"</span>
-connection.write(header.encode() + snapshot)
-replicas.append(connection)
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p><strong>Run the master’s commands through your normal dispatch,</strong> with a session marked as internal. That session may write, although the server is read-only for everyone else. Throw the replies away, except for <code>GETACK</code>.</p>
-<p><strong>Reconnect in a loop.</strong> When the connection closes, wait a second and begin again with the greeting. Clear the old data just before you load the new snapshot, not when the link breaks. Until then, old answers are better than none.</p>
-<h2 id="wait">WAIT</h2>
-<p>Note the offset after each client’s latest write. <code>WAIT</code> counts the replicas whose last <code>ACK</code> reached it. If there are too few, send <code>GETACK</code> to all, and block as in lesson 3, checking again on each <code>ACK</code>. A client that has written nothing is satisfied by any replica.</p>
-<p>A good answer does not make the write permanent. The master may already have replied <code>OK</code> to a write, and then die before sending it on. Copies like this are called asynchronous: fast, with a small window for loss.</p>
-<h2 id="expiry-on-a-replica">Expiry on a replica</h2>
-<p>Two clocks never agree exactly, so the master decides. It sends <code>DEL</code> when a key expires. The replica hides an expired key from its readers but does not delete it on its own.</p>
-<h2 id="check">Check</h2>
-<p>The tests play each side of the conversation by hand, then run a real pair.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 12
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<p><code>WAIT</code> uses the same <code>Wait</code> as <code>BLPOP</code>. The key it waits for is an object that no client can name, and each <code>ACK</code> from a replica touches it.</p>
+<p>The picture is sent with its length in front, like a value, but without <code>\r\n</code> at the end. That is a quirk of the format.</p>
+<p>In the server, <code>propagate</code> gets one more listener:</p>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.__init__"><span class="ctx">class Server:
+    def __init__(self, options):
+        ...
+</span><code data-code>        self.master = <span class="tk-k">None</span>          <span class="tk-c"># (host, port), if this is a replica</span>
+        <span class="tk-k">if</span> options.replicaof:
+            host, port = options.replicaof.split()
+            self.master = host, int(port)
+            self.store.keep_expired = <span class="tk-k">True</span>
+        self.repl_id = secrets.token_hex(20)
+        self.offset = 0             <span class="tk-c"># bytes of changes sent, or done</span>
+        self.last_write = 0         <span class="tk-c"># the offset after the last write</span>
+        self.replicas = []
+        self.link_up = <span class="tk-k">False</span>
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.propagate</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.propagate"><span class="ctx">class Server:
+    def propagate(self, words):
+        ...
+</span><code data-code>        <span class="tk-k">if</span> self.master <span class="tk-k">is</span> <span class="tk-k">None</span>:
+            self.feed_replicas(data)
+            self.last_write = self.offset
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the class Server</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the class Server"><span class="ctx">class Server:
+    ...
+</span><code data-code>    <span class="tk-k">def</span> feed_replicas(self, data):
+        self.offset += len(data)
+        <span class="tk-k">for</span> connection <span class="tk-k">in</span> self.replicas:
+            connection.transport.write(data)
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.forget</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.forget"><span class="ctx">class Server:
+    def forget(self, connection):
+        ...
+</span><code data-code>        <span class="tk-k">if</span> connection <span class="tk-k">in</span> self.replicas:
+            self.replicas.remove(connection)
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Connection.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Connection.__init__"><span class="ctx">class Connection(asyncio.Protocol):
+    def __init__(self, server):
+        ...
+</span><code data-code>        self.acked = 0              <span class="tk-c"># how far this replica has come</span>
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the imports"><code data-code><span class="tk-k">import</span> secrets
+<span class="tk-k">import</span> replication
+</code></pre></div>
+<h2 id="step-2-the-replica-s-side"><span class="step">Step 2</span>The replica’s side</h2>
+<p>The replica goes through three phases. In each one, the buffer means something else:</p>
+<ol><li><strong>Greeting.</strong> Send a line, read the answer, send the next line.</li><li><strong>Picture.</strong> Wait until all the announced bytes are there, then load them.</li><li><strong>Following.</strong> Take a command, run it, and send no reply.</li></ol>
+<p>Each phase is a function that returns <code>False</code> when it needs more bytes.</p>
+<div class="excerpt"><header><span><b>replication.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="replication.py: Add to the end"><code data-code><span class="tk-k">class</span> MasterLink(asyncio.Protocol):
+    <span class="tk-s">"""The replica's end of the connection."""</span>
+
+    <span class="tk-k">def</span> __init__(self, server, session):
+        self.server, self.session = server, session
+        self.buffer = bytearray()
+        self.closed = asyncio.get_running_loop().create_future()
+        self.greetings = [
+            [<span class="tk-s">b"PING"</span>],
+            [<span class="tk-s">b"REPLCONF"</span>, <span class="tk-s">b"listening-port"</span>, server.options.port],
+            [<span class="tk-s">b"REPLCONF"</span>, <span class="tk-s">b"capa"</span>, <span class="tk-s">b"psync2"</span>],
+            [<span class="tk-s">b"PSYNC"</span>, <span class="tk-s">b"?"</span>, <span class="tk-s">b"-1"</span>],
+        ]
+        self.phase = self.greet
+
+    <span class="tk-k">def</span> connection_made(self, transport):
+        self.transport = transport
+        self.say_next()
+
+    <span class="tk-k">def</span> say_next(self):
+        self.transport.write(encode_command(self.greetings.pop(0)))
+
+    <span class="tk-k">def</span> data_received(self, data):
+        self.buffer += data
+        <span class="tk-k">try</span>:
+            <span class="tk-k">while</span> self.phase():
+                <span class="tk-k">pass</span>
+        <span class="tk-k">except</span> Exception <span class="tk-k">as</span> error:
+            print(<span class="tk-s">f"</span><span class="tk-s">Lost the master: </span>{error}<span class="tk-s">"</span>, flush=<span class="tk-k">True</span>)
+            self.transport.close()
+
+    <span class="tk-k">def</span> connection_lost(self, error):
+        self.server.link_up = <span class="tk-k">False</span>
+        <span class="tk-k">if</span> <span class="tk-k">not</span> self.closed.done():
+            self.closed.set_result(<span class="tk-k">None</span>)
+
+    <span class="tk-k">def</span> greet(self):
+        end = self.buffer.find(<span class="tk-s">b"\r\n"</span>)
+        <span class="tk-k">if</span> end &lt; 0:
+            <span class="tk-k">return</span> <span class="tk-k">False</span>
+        line = self.buffer[:end].decode()
+        <span class="tk-k">del</span> self.buffer[:end + 2]
+        <span class="tk-k">if</span> line.startswith(<span class="tk-s">"-"</span>):
+            <span class="tk-k">raise</span> ConnectionError(line)
+        <span class="tk-k">if</span> self.greetings:
+            self.say_next()
+        <span class="tk-k">else</span>:                       <span class="tk-c"># +FULLRESYNC &lt;id&gt; &lt;offset&gt;</span>
+            _, self.server.repl_id, offset = line.split()
+            self.server.offset = int(offset)
+            self.phase = self.receive_picture
+        <span class="tk-k">return</span> <span class="tk-k">True</span>
+
+    <span class="tk-k">def</span> receive_picture(self):
+        end = self.buffer.find(<span class="tk-s">b"\r\n"</span>)
+        <span class="tk-k">if</span> end &lt; 0:
+            <span class="tk-k">return</span> <span class="tk-k">False</span>
+        size = int(self.buffer[1:end])
+        <span class="tk-k">if</span> len(self.buffer) &lt; end + 2 + size:
+            <span class="tk-k">return</span> <span class="tk-k">False</span>
+        picture = bytes(self.buffer[end + 2:end + 2 + size])
+        <span class="tk-k">del</span> self.buffer[:end + 2 + size]
+        server = self.server
+        server.loading = server.store.ignore_deadlines = <span class="tk-k">True</span>
+        server.store.clear()
+        rdb.load(picture, server, self.session)
+        server.loading = server.store.ignore_deadlines = <span class="tk-k">False</span>
+        server.link_up = <span class="tk-k">True</span>
+        self.phase = self.follow_changes
+        <span class="tk-k">return</span> <span class="tk-k">True</span>
+
+    <span class="tk-k">def</span> follow_changes(self):
+        found = take_command(self.buffer)
+        <span class="tk-k">if</span> found <span class="tk-k">is</span> <span class="tk-k">None</span>:
+            <span class="tk-k">return</span> <span class="tk-k">False</span>
+        words, size = found
+        <span class="tk-k">del</span> self.buffer[:size]
+        server = self.server
+        <span class="tk-k">if</span> words[0].upper() == <span class="tk-s">b"REPLCONF"</span>:     <span class="tk-c"># "how far are you?"</span>
+            self.transport.write(
+                encode_command([<span class="tk-s">b"REPLCONF"</span>, <span class="tk-s">b"ACK"</span>, server.offset]))
+        <span class="tk-k">else</span>:
+            server.store.ignore_deadlines = <span class="tk-k">True</span>
+            server.dispatch(self.session, words)
+            server.store.ignore_deadlines = <span class="tk-k">False</span>
+        server.offset += size
+        <span class="tk-k">return</span> <span class="tk-k">True</span>
+
+
+<span class="tk-k">async</span> <span class="tk-k">def</span> follow(server, new_session):
+    <span class="tk-s">"""Connect, copy, follow. When the link breaks, start again."""</span>
+    loop = asyncio.get_running_loop()
+    <span class="tk-k">while</span> <span class="tk-k">True</span>:
+        <span class="tk-k">try</span>:
+            _, link = <span class="tk-k">await</span> loop.create_connection(
+                <span class="tk-k">lambda</span>: MasterLink(server, new_session()), *server.master)
+            <span class="tk-k">await</span> link.closed
+        <span class="tk-k">except</span> OSError:
+            <span class="tk-k">pass</span>
+        <span class="tk-k">await</span> asyncio.sleep(1)
+</code></pre></div>
+<p>The offset goes up by <code>size</code>, the number of bytes the parser really used. Never work it out again from the words.</p>
+<div class="trap"><p><strong>Trap.</strong> The answer to <code>GETACK</code> leaves out the bytes of that <code>GETACK</code> itself. Add them after you have answered.</p></div>
+<p>When the link breaks, the replica keeps its old data until the new picture is there. Old answers are better than none.</p>
+<h2 id="step-3-only-one-clock-decides"><span class="step">Step 3</span>Only one clock decides</h2>
+<p>Two computers never agree exactly on the time. If each removed expired keys by itself, they would drift apart. So the master decides, and its <code>DEL</code> arrives like any other change. Until then the replica hides an expired key from its readers but keeps it.</p>
+<div class="excerpt"><header><span><b>store.py</b> <span class="do">Add to the function Store.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="store.py: Add to the function Store.__init__"><span class="ctx">class Store:
+    def __init__(self, on_change, on_expire):
+        ...
+</span><code data-code>        self.keep_expired = <span class="tk-k">False</span>   <span class="tk-c"># True on a replica</span>
+</code></pre></div>
+<div class="excerpt"><header><span><b>store.py</b> <span class="do">Replace Store.get</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="store.py: Replace Store.get"><code data-code>    <span class="tk-k">def</span> get(self, key, kind=<span class="tk-k">None</span>):
+        <span class="tk-s">"""The value, or None. Checks the deadline on the way."""</span>
+        <span class="tk-k">if</span> self.is_expired(key):
+            <span class="tk-k">if</span> self.keep_expired:
+                <span class="tk-k">return</span> <span class="tk-k">None</span>
+            self.drop(key)
+            self.on_expire(key)
+        value = self.data.get(key)
+        <span class="tk-k">if</span> value <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> kind <span class="tk-k">and</span> <span class="tk-k">not</span> isinstance(value, kind):
+            <span class="tk-k">raise</span> ReplyError(WRONGTYPE)
+        <span class="tk-k">return</span> value
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.housekeeping</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.housekeeping"><code data-code>    <span class="tk-k">async</span> <span class="tk-k">def</span> housekeeping(self):
+        <span class="tk-k">while</span> <span class="tk-k">True</span>:
+            <span class="tk-k">await</span> asyncio.sleep(0.1)
+            <span class="tk-k">if</span> self.master <span class="tk-k">is</span> <span class="tk-k">None</span>:
+                self.store.sweep()
+            <span class="tk-k">if</span> self.log:
+                self.log.tick()
+</code></pre></div>
+<h2 id="step-4-start-following-and-tell-others-about-it"><span class="step">Step 4</span>Start following, and tell others about it</h2>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.serve</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.serve"><code data-code>    <span class="tk-k">async</span> <span class="tk-k">def</span> serve(self):
+        self.load()
+        loop = asyncio.get_running_loop()
+        listener = <span class="tk-k">await</span> loop.create_server(
+            <span class="tk-k">lambda</span>: Connection(self), <span class="tk-s">"127.0.0.1"</span>, self.options.port)
+        print(<span class="tk-s">f"</span><span class="tk-s">Ready on port </span>{self.options.port}<span class="tk-s">"</span>, flush=<span class="tk-k">True</span>)
+        self.tasks = [asyncio.create_task(self.housekeeping())]
+        <span class="tk-k">if</span> self.master:
+            self.tasks.append(asyncio.create_task(
+                replication.follow(self, Session)))
+        <span class="tk-k">await</span> listener.serve_forever()
+</code></pre></div>
+<p><code>INFO replication</code> is how people and tools look at the state of a server:</p>
+<div class="excerpt"><header><span><b>replication.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="replication.py: Add to the end"><code data-code>@command(<span class="tk-s">"INFO"</span>, 0, MANY)
+<span class="tk-k">def</span> info(server, session, *sections):
+    lines = [<span class="tk-s">"# Replication"</span>,
+             <span class="tk-s">"role:"</span> + (<span class="tk-s">"slave"</span> <span class="tk-k">if</span> server.master <span class="tk-k">else</span> <span class="tk-s">"master"</span>)]
+    <span class="tk-k">if</span> server.master:
+        lines.append(<span class="tk-s">f"</span><span class="tk-s">master_host:</span>{server.master[0]}<span class="tk-s">"</span>)
+        lines.append(<span class="tk-s">f"</span><span class="tk-s">master_port:</span>{server.master[1]}<span class="tk-s">"</span>)
+        lines.append(<span class="tk-s">"master_link_status:"</span>
+                     + (<span class="tk-s">"up"</span> <span class="tk-k">if</span> server.link_up <span class="tk-k">else</span> <span class="tk-s">"down"</span>))
+    <span class="tk-k">else</span>:
+        lines.append(<span class="tk-s">f"</span><span class="tk-s">connected_slaves:</span>{len(server.replicas)}<span class="tk-s">"</span>)
+    lines.append(<span class="tk-s">f"</span><span class="tk-s">master_replid:</span>{server.repl_id}<span class="tk-s">"</span>)
+    lines.append(<span class="tk-s">f"</span><span class="tk-s">master_repl_offset:</span>{server.offset}<span class="tk-s">"</span>)
+    <span class="tk-k">return</span> <span class="tk-s">"\r\n"</span>.join(lines) + <span class="tk-s">"\r\n"</span>
+</code></pre></div>
+<div class="excerpt"><header><span><b>main.py</b> <span class="do">Add to the function add_options</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Add to the function add_options"><span class="ctx">def add_options(parser):
+    ...
+</span><code data-code>    parser.add_argument(<span class="tk-s">"--replicaof"</span>, metavar=<span class="tk-s">'"HOST PORT"'</span>)
+</code></pre></div>
+<p>One combination is left out. A replica with its own append-only file would have to start that file again after each picture. Refuse it, so that nobody relies on it:</p>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Replace Server.load</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Replace Server.load"><code data-code>    <span class="tk-k">def</span> load(self):
+        <span class="tk-s">"""Fill the store from disk."""</span>
+        <span class="tk-k">if</span> self.master <span class="tk-k">and</span> self.options.appendonly == <span class="tk-s">"yes"</span>:
+            <span class="tk-k">raise</span> SystemExit(<span class="tk-s">"A replica cannot keep its own log here."</span>)
+        self.loading = self.store.ignore_deadlines = <span class="tk-k">True</span>
+        snapshot = rdb.path_of(self.options)
+        <span class="tk-k">if</span> self.options.appendonly == <span class="tk-s">"yes"</span>:
+            log = AppendLog(self.options)
+            log.open(self, Session())
+            self.log = log
+        <span class="tk-k">elif</span> snapshot.exists():
+            rdb.load(snapshot.read_bytes(), self, Session())
+        self.loading = self.store.ignore_deadlines = <span class="tk-k">False</span>
+</code></pre></div>
+<h2 id="see-it-work">See it work</h2>
+<p>Start two servers in two terminals. The second one follows the first:</p>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python workspace/main.py --port 6379
+</code></pre></div>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python workspace/main.py --port 6380 --replicaof "127.0.0.1 6379"
+</code></pre></div>
+<p>Write to the first and read from the second:</p>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
+6379&gt; SET stock 12
+OK
+6379&gt; WAIT 1 1000
+(number) 1
+</code></pre></div>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py --port 6380
+6380&gt; GET stock
+"12"
+6380&gt; SET stock 0
+(error) READONLY You can't write against a read only replica.
+</code></pre></div>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 12
+</code></pre></div>
+<p>The checker plays each side of the conversation by hand, and then runs a real pair.</p>
+<h2 id="say-it-out-loud">Say it out loud</h2>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">The master replied OK and then died. Can the write be lost, although there is a replica?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Yes. The master does not wait for its replicas before it replies. If it dies before the change has been sent, the replica never sees it. <code>WAIT</code> makes the gap smaller, because the client learns how many replicas have the write. It does not undo the write if the answer is zero.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
-<details><summary>Why does the snapshot not end with \r\n like other values?</summary>
-<p>It is a file sent over the connection, and the format simply differs here. If you read two extra bytes, you lose the start of the first command after it.</p>
-</details>
 <details><summary>WAIT 1 1000 returned 0. Was the write undone?</summary>
-<p>No. The master keeps it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time. The client decides what to do about that.</p>
+<p>No. The master has it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time.</p>
 </details>
-<details><summary>Why does the replica not expire keys on its own?</summary>
-<p>If its clock is fast, it would drop a key that the master still has. If the master then runs <code>INCR</code> on that key, the two would hold different numbers. With one side deciding, both see the same changes in the same order.</p>
+<details><summary>In real Redis, whose writes does WAIT look at?</summary>
+<p>Only those of the client that sent it. Yours waits for the last write of anybody. That is a little stricter and much simpler.</p>
 </details>
-<h2 id="go-further">Go further</h2>
-<p>Now each lost connection costs a full snapshot. Keep the last megabyte of the write stream on the master. A replica that returns can then ask to go on from its offset, and gets <code>+CONTINUE</code> if the bytes are still there. How does the master know that the replica was following the same history?</p>
-<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/replication.py">replication.py</a> for the replica, <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/replicas.py">replicas.py</a> for the master. Manual: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/replication/">Replication</a>.</p>
-<div class="done"><p>Finished when <code>python check.py 12</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="12_replication" hidden>Mark as done</button></div>
-<nav class="turn" aria-label="Before and next"><a href="snapshots.html"><span>Before this</span>Snapshots</a><a href="access.html"><span>Next</span>Access</a></nav>
-</main>
-<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#the-conversation">The conversation</a></li><li><a href="#offsets">Offsets</a></li><li><a href="#build-it">Build it</a></li><li><a href="#counting-offsets">Counting offsets</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#wait">WAIT</a></li><li><a href="#expiry-on-a-replica">Expiry on a replica</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+<details><summary>The network breaks for a second. What does the replica do?</summary>
+<p>It connects again and gets a whole new picture. Real Redis keeps the last part of the changes in memory, so a replica that returns quickly can go on from its offset. Adding that is a good exercise.</p>
+</details>
+<div class="done"><p>Does <code>python check.py 12</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="12_replication" hidden>Mark as done</button></div>
 </div>
-<footer class="foot"><div class="container foot__in">
-<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
-<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
-</div></footer>
+</article>
+<nav class="pager measure" aria-label="Before and next"><a href="snapshots.html"><small>&larr; Before</small>A photograph of everything</a><a href="access.html"><small>Next &rarr;</small>Who are you?</a></nav>
+<footer class="footer">
+<span>An independent course, not connected to Redis Ltd. For learning, not for real data.</span>
+<span><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></span>
+</footer>
+</main>
+<script src="assets/site.js" defer></script>
+<script src="assets/figures.js" defer></script>
 </body>
 </html>

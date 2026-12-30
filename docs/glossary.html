@@ -1,45 +1,45 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Glossary · kvlab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glossary · Build Redis</title>
 <meta name="description" content="Short meanings for the words this course uses.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/glossary.html">
-<meta property="og:title" content="Glossary · kvlab">
+<meta property="og:title" content="Glossary · Build Redis">
 <meta property="og:description" content="Short meanings for the words this course uses.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/glossary.html">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
-<link rel="stylesheet" href="style.css">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><div class="container bar__in">
-<a class="brand" href="index.html">kvlab</a>
-<nav aria-label="Main"><a href="index.html#lessons">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
-<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
-</div></header>
-<div class="container read">
-<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html" aria-current="page"><span>Glossary</span></a></li></ul></div></details>
-<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html" aria-current="page"><span>Glossary</span></a></li></ul></nav>
-<main id="main" class="prose">
-<h1>Glossary</h1>
-<p>Short meanings for the words this course uses.</p>
+<header class="topbar">
+<a class="brand" href="index.html">Build Redis <span>/ field guide</span></a>
+<nav class="nav" aria-label="Main"><a href="index.html">Guide</a><a href="story.html" class="opt">Story</a><a href="commands.html">Commands</a><a href="test.html">Test</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+</header>
+<main class="page" id="main">
+<div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
+<div class="divider">Glossary</div>
+<article>
+<header class="chapter-head"><h1>Glossary</h1><p class="lede">Short meanings for the words this course uses.</p></header>
+<div class="prose">
+
 <div class="table"><table><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>ACK</td><td>A replica’s message saying how much of the write stream it has handled</td></tr><tr><td>AOF</td><td>Append-only file. Redis’s log of every change</td></tr><tr><td>Atomic</td><td>Happening as one step. Others see all of it or none of it</td></tr><tr><td>Big-endian, little-endian</td><td>Whether a number’s largest or smallest byte is stored first</td></tr><tr><td>Bitmap</td><td>A string used as a row of bits</td></tr><tr><td>Blocking command</td><td>A command whose reply may come later, such as <code>BLPOP</code></td></tr><tr><td>Buffer</td><td>Memory where bytes wait until enough of them have arrived</td></tr><tr><td>Channel</td><td>A name that messages are published to</td></tr><tr><td>Checksum</td><td>A number computed from data, used to notice damage</td></tr><tr><td>Deadline</td><td>The moment a key expires, as a clock time</td></tr><tr><td>Dispatch</td><td>Finding and running the right function for a command</td></tr><tr><td>Event loop</td><td>One thread that waits for many sockets and handles whichever is ready</td></tr><tr><td>Framing</td><td>The rule that shows where one message ends and the next begins</td></tr><tr><td>fsync</td><td>Asking the system to put written data on the disk now</td></tr><tr><td>Geohash</td><td>A place on the map folded into one number</td></tr><tr><td>Handshake</td><td>The fixed opening of a conversation between two programs</td></tr><tr><td>Hash (of a password)</td><td>A number made from it that cannot be turned back</td></tr><tr><td>Keyspace</td><td>All keys and values together</td></tr><tr><td>Manifest</td><td>A small file that lists which other files belong together</td></tr><tr><td>Master, replica</td><td>The server that takes writes, and one that copies it</td></tr><tr><td>Null</td><td>“Nothing there”. Different from an empty value</td></tr><tr><td>Offset</td><td>A position in the write stream, counted in bytes</td></tr><tr><td>Optimistic locking</td><td>Going ahead without a lock, and checking at the end that nobody interfered</td></tr><tr><td>Pipelining</td><td>Sending many commands without waiting for each reply</td></tr><tr><td>RDB</td><td>Redis’s snapshot file format</td></tr><tr><td>Replay</td><td>Running logged commands again to rebuild the data</td></tr><tr><td>RESP</td><td>The protocol Redis clients and servers speak</td></tr><tr><td>Skip list</td><td>A linked list with extra lanes for fast searching</td></tr><tr><td>Snapshot</td><td>All the data as it was at one moment</td></tr><tr><td>Torn write</td><td>A write cut short by a crash</td></tr><tr><td>TTL</td><td>Time to live: how long a key has left</td></tr></tbody></table></div>
 
-<nav class="turn" aria-label="Before and next"><a href="troubleshooting.html"><span>Before this</span>Troubleshooting</a></nav>
-</main>
-<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul></ul></aside>
 </div>
-<footer class="foot"><div class="container foot__in">
-<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
-<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
-</div></footer>
+</article>
+<nav class="pager measure" aria-label="Before and next"><a href="troubleshooting.html"><small>&larr; Before</small>When something breaks</a><a href="index.html"><small>Next &rarr;</small>Contents</a></nav>
+<footer class="footer">
+<span>An independent course, not connected to Redis Ltd. For learning, not for real data.</span>
+<span><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></span>
+</footer>
+</main>
+<script src="assets/site.js" defer></script>
+<script src="assets/figures.js" defer></script>
 </body>
 </html>

@@ -1,29 +1,28 @@
-# kvlab
+# Build Redis from an empty file
 
-Build a working Redis-compatible server from an empty file, in 13 lessons.
+A step by step guide in 13 chapters. You start with an empty file and end with a server that speaks the language of Redis, survives a crash and keeps a copy of itself on a second machine.
 
-**Read the course online: https://jeyavardhan-l.github.io/creating-redis/**
+**Read it here: https://jeyavardhan-l.github.io/creating-redis/**
 
-Each lesson explains one idea, lists the behaviour to build, and has tests that talk to your server over a real socket. A finished server is included, so you can compare your answer or read ahead when you are stuck.
+Every chapter starts with a problem, explains the idea with figures you can play with, and gives you all the code in small steps. Then a program checks your server over a real network connection and tells you what is still wrong.
 
 ## Start
 
-You need Python 3.12 or newer. There is nothing else to install. [guide/start.md](guide/start.md) explains the setup in more detail.
+You need Python 3.12 or newer. There is nothing else to install.
 
 ```
 git clone https://github.com/JeyaVardhan-L/creating-redis.git
 cd creating-redis
-```
-
-1. Read [lessons/01_protocol.md](lessons/01_protocol.md).
-2. Write your server in [workspace/main.py](workspace/main.py).
-3. Check it:
-
-```
 python check.py 1
 ```
 
-`python check.py 5` checks lessons 1 to 5, so you notice when new work breaks old work. Add `--only` to check one lesson alone.
+The check fails, because you have not written anything yet. Open [the first pages](https://jeyavardhan-l.github.io/creating-redis/start.html) and follow the steps. Your code goes into `workspace/`.
+
+| Command | What it does |
+|---|---|
+| `python check.py 5` | Checks chapters 1 to 5. Add `--only` to check one chapter alone |
+| `python talk.py` | Lets you type commands to a running server |
+| `python checkpoint.py 5` | Writes the finished code of chapter 5 to `checkpoints/05`, to compare with yours |
 
 You can use another language. Tell the checker how to start your program:
 
@@ -31,29 +30,29 @@ You can use another language. Tell the checker how to start your program:
 python check.py 1 --server "node workspace/main.js"
 ```
 
-The checker adds `--port` and `--dir` to that command. Later lessons add options such as `--appendonly yes`, always with the names Redis uses.
+## Chapters
 
-## Lessons
-
-| | Lesson | You will learn |
+| | Chapter | In one sentence |
 |---|---|---|
-| 1 | [Protocol](lessons/01_protocol.md) | TCP streams, framing, serving many clients |
-| 2 | [Strings](lessons/02_strings.md) | A keyspace, two ways to expire keys |
-| 3 | [Lists](lessons/03_lists.md) | Making a client wait without stopping the server |
-| 4 | [Sorted sets](lessons/04_sorted_sets.md) | Keeping two indexes in step |
-| 5 | [Geo](lessons/05_geo.md) | Folding a map into one number |
-| 6 | [Bits](lessons/06_bits.md) | Compact yes/no data |
-| 7 | [Streams](lessons/07_streams.md) | Append-only logs and ordered IDs |
-| 8 | [Transactions](lessons/08_transactions.md) | Queueing, and noticing conflicts |
-| 9 | [Pub/sub](lessons/09_pubsub.md) | Pushing data nobody asked for just now |
-| 10 | [Append log](lessons/10_append_log.md) | Surviving a crash |
-| 11 | [Snapshots](lessons/11_snapshots.md) | Reading and writing a binary format |
-| 12 | [Replication](lessons/12_replication.md) | Keeping copies on other machines |
-| 13 | [Access](lessons/13_access.md) | Passwords and users |
+| 1 | [The first conversation](lessons/01_protocol.md) | Two programs, one connection. Teach yours to hear a command and answer it. |
+| 2 | [Remember and forget](lessons/02_strings.md) | Store values under names, count with them, and let them disappear on time. |
+| 3 | [Wait for work](lessons/03_lists.md) | Add a queue, and let a client sleep until there is something in it. |
+| 4 | [Who is on top](lessons/04_sorted_sets.md) | Keep names in order of a number, and find anyone's place at once. |
+| 5 | [Concerts near me](lessons/05_geo.md) | Turn a place on the map into one number, so the sorted set can hold it. |
+| 6 | [A million yes or no answers](lessons/06_bits.md) | Use single bits to remember who was here, in very little memory. |
+| 7 | [A log everyone can read](lessons/07_streams.md) | Keep events in order, and let many readers follow at their own speed. |
+| 8 | [The last ticket](lessons/08_transactions.md) | Run several commands as one step, and notice when somebody was faster. |
+| 9 | [Everyone who is listening](lessons/09_pubsub.md) | Send a message to all clients that want it, right now. |
+| 10 | [Survive a crash](lessons/10_append_log.md) | Write down every change, so that the data comes back after a restart. |
+| 11 | [A photograph of everything](lessons/11_snapshots.md) | Save the whole dataset in one compact file, and read it back. |
+| 12 | [A second server](lessons/12_replication.md) | Keep a copy on another machine that follows every change. |
+| 13 | [Who are you?](lessons/13_access.md) | Ask clients for a password before doing what they say. |
 
-Do 1, 2 and 3 first. After that, 5 needs 4, and 12 needs 8 and 11. The tests for 10, 11 and 12 also store lists, sorted sets and streams, so leave those three until you have finished 3, 4, 7 and 8.
+Follow them in order. Each one adds to the code of the one before.
 
 ## The finished server
+
+The chapters build a complete server. `reference/` holds a second one, organised a little differently and with a few extras, such as shortening the log.
 
 ```
 python -m reference --port 6379
@@ -67,6 +66,7 @@ python check.py --reference
 
 ## More pages
 
+- [The whole story](guide/story.md)
 - [Inside the finished server](guide/design.md)
 - [All commands](guide/commands.md)
 - [Troubleshooting](guide/troubleshooting.md)
@@ -78,10 +78,12 @@ The website in `docs/` is made from `lessons/` and `guide/`. After editing them,
 
 ```
 python site/build.py
-python -m unittest tests.extra.test_snippets
+python -m unittest tests.extra.test_walkthrough
 ```
 
-The second command runs every Python snippet printed in the lessons.
+The second command follows the guide like a reader. It puts the code together chapter by chapter, runs every experiment, and tests the server after each chapter. It takes about a minute.
+
+Code blocks in the lessons say where they go, for example `python add server.py`. [course.py](course.py) explains the words. The figures are in [site/figures](site/figures).
 
 ## What it leaves out
 
@@ -89,4 +91,4 @@ This is for learning. Do not put real data in it. Hashes, plain sets, scripting,
 
 The tests describe Redis's behaviour as its public documentation gives it. They have not been run against a real Redis server.
 
-kvlab is an independent project, not connected to Redis Ltd.
+This is an independent project, not connected to Redis Ltd.

@@ -1,6 +1,6 @@
-"""Your server starts here. Lesson 1 tells you what to build first.
+"""Your server starts here. Chapter 1 tells you what to build first.
 
-The checker always passes --port and --dir. Later lessons add more options.
+The checker always passes --port and --dir. Later chapters add more options.
 """
 import argparse
 

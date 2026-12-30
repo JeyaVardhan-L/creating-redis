@@ -1,63 +1,72 @@
-# Troubleshooting
+# When something breaks
 
-What common failures mean and where to look first.
+What the common failures mean, and where to look first.
 
 ## Nothing is listening on port ...
 
 The checker started your program and could not connect within ten seconds, or the program stopped. What it printed is shown below the message.
 
-- If you see a traceback, your program crashed. Start there.
-- If you see nothing, check that you listen on the port from `--port` and not always on 6379.
-- Listen on `127.0.0.1`. Some systems treat `localhost` as an IPv6 address.
-- If your program fails on an option it does not know, make it ignore unknown options, as the starter file does.
+- If you see a traceback, your program crashed. Read its last line first.
+- If you see nothing, check that you listen on the port from `--port`.
+- Listen on `127.0.0.1`. On some systems `localhost` means something else.
+
+## NameError, AttributeError or ImportError
+
+Most often a small block was missed. Look for these:
+
+- An "Add to the imports" block that you skipped.
+- Lines for `__init__` that landed in the wrong class. `Session`, `Connection` and `Server` each have one.
+- Wrong indentation. Methods of a class start with four spaces, their contents with eight.
+
+Then compare with the finished chapter:
+
+```
+python checkpoint.py 4
+```
+
+## ERR unknown command
+
+The file with that command was not loaded. Check the imports in `main.py`. Each chapter adds one line there.
 
 ## A test times out
 
-Your server did not reply. The usual causes, most common first:
+Your server did not answer. The usual reasons, most common first:
 
-1. You wait for more bytes although a whole command is already in the buffer. Go on parsing until it says "not complete".
-2. The announced length and the bytes you sent do not match, so the client is still waiting for the rest.
-3. An exception ended the connection's code without a reply. Look at what your server printed.
-4. A blocked client was never woken. Check that the push looks at the waiting clients for that key.
+1. An exception ended the connection. Look at what your server printed.
+2. A whole command is in the buffer, but you are waiting for more bytes. Look at the loop in `pump`.
+3. The length you announced and the bytes you sent do not match, so the client waits for the rest.
+4. Nobody woke a waiting client. Look at `serve_waiting`.
 
-Print both sides as raw bytes. In Python, `print(repr(data))` shows every `\r\n`.
+To see the bytes, add `print(repr(data))` in `data_received`. It shows every `\r\n`.
 
 ## Expected b'x', got 'x'
 
-The tests keep statuses and data apart. `'OK'` came as `+OK`, while `b'OK'` came as `$2\r\nOK`. You sent the right text in the wrong type.
-
-In the same way, `None` is the missing value `$-1`, and `null array` is `*-1`. The lesson says which one it wants.
-
-## It passes alone and fails with the others
-
-`python check.py 5 --only` passes, but `python check.py 5` does not. An earlier lesson is broken: look at which one says `FAIL`. New checks in dispatch are the usual cause.
-
-If the failures come and go, your computer may be busy. Run one lesson at a time with `--jobs 1`.
+The tests keep statuses and data apart. `'OK'` came as `+OK`, and `b'OK'` came as `$2\r\nOK`. You sent the right text in the wrong form. In the same way, `None` is `$-1`, and `null array` is `*-1`.
 
 ## The data is gone after a restart
 
-- Is `--dir` used for every file? The checker looks there.
-- Did you open the log to append? Mode `wb` empties it.
-- Are writes held in a buffer? The tests stop your server without warning, so anything still in your program's memory is lost.
-- Does the replay use the normal dispatch? Then check that it is not refused by a login or replica check.
+- Did you start the server with the same `--dir` both times?
+- Did you use `--appendonly yes` both times?
+- Is the log opened with mode `"ab"`? Mode `"wb"` empties it.
 
 ## A replica never comes up
 
-- Write down every byte in both directions and compare it with the conversation in lesson 12.
-- After the snapshot there is no `\r\n`. Reading two extra bytes breaks the first command.
-- Bytes that arrive with the snapshot belong to the next phase. Do not throw the rest of the buffer away.
+- Compare every message with the figure in chapter 12.
+- After the snapshot there is no `\r\n`. If you read two bytes too many, the first command is broken.
+- Bytes that arrive together with the snapshot belong to the next phase. Leave them in the buffer.
 
 ## On Windows
 
 - If `python` opens the Microsoft Store, install Python from python.org, or use `py` instead.
-- `redis-cli` has no official Windows version. You can use it inside WSL.
+- If PowerShell shows an error about running scripts, use the Command Prompt.
+- `redis-cli` has no official Windows version. `talk.py` does the same job here.
 
 ## Still stuck?
 
-Run the failing test against the finished server and compare:
+Run the same test against the finished server:
 
 ```
 python check.py 3 --only --reference
 ```
 
-Then read the test. Each one is a few lines long, and its name says what it is about.
+If that passes, read the test itself in `tests/`. Each one is a few lines long, and its name says what it is about. If you think the guide is wrong, please [open an issue](https://github.com/JeyaVardhan-L/creating-redis/issues).

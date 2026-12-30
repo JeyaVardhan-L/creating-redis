@@ -88,6 +88,7 @@ class Replication(Lesson):
         self.c("INCR", "n")
         self.c("EXEC")
         self.assertEqual([r.read()[0] for _ in range(4)], [b"MULTI", b"INCR", b"INCR", b"EXEC"])
+        self.assertTrue(r.silent())
 
     def test_a_real_pair(self):
         self.c("SET", "before", 1)

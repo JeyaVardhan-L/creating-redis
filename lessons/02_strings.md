@@ -1,149 +1,408 @@
-# 2. Strings
+# 2. Remember and forget
 
-Store values under keys, count with them, and let them expire.
+Store values under names, count with them, and let them disappear on time.
 
-## The idea
+Nightowl's front page takes a long time to put together, and it is the same for everyone. So the web server wants to say "remember this page under the name `front`, for 60 seconds". It also wants to count visitors.
 
-At heart the server is one dictionary from key to value. A second dictionary holds deadlines for the few keys that have one. Keeping deadlines apart means keys without one cost nothing extra.
+Both need the same thing: a dictionary from *key* to *value*. That dictionary is the heart of Redis. Everything after this chapter is a new kind of value or a new way to protect the dictionary.
 
-A deadline is a point in time, not a duration. Turn "in 10 seconds" into a clock time as soon as it arrives. You will be glad of this in lesson 10, when a value is loaded an hour after it was written.
+## A deadline is a moment, not a duration
 
-There are two ways to remove expired keys, and you want both:
+Most keys live until they are deleted. A few have a deadline. Keep the deadlines in a second dictionary, so that keys without one cost nothing extra.
 
-- On access: before using a key, check its deadline. This makes the answers correct.
-- In the background: a few times a second, look at some keys that have deadlines and drop the dead ones. This frees memory nobody asks about.
+When a client says "for 10 seconds", turn that into a clock time straight away. "Ten seconds" means something different each time you look at it. "12:00:10" does not.
 
-Route every read through one function that does the check. If commands look in the dictionary directly, one of them will forget.
+[Figure: The life of one key](https://jeyavardhan-l.github.io/creating-redis/strings.html#expiry) The key gets ten seconds to live. Let the clock run past its deadline, press GET, and compare what the client sees with what is still in memory. Then switch off one of the two cleaners.
 
-## What happens to one key
+There are two cleaners, and you need both:
 
-```text
-time      command               data             deadlines
-12:00:00  SET code 1234 EX 10   code = 1234      code = 12:00:10
-12:00:04  GET code              code = 1234      code = 12:00:10     replies 1234
-12:00:12  GET code              (removed)        (removed)           replies null
-```
+- **On access.** Before anybody uses a key, check its deadline. This makes every answer correct.
+- **In the background.** A few times a second, look at some keys that have deadlines and remove the dead ones. This frees memory that nobody asks about.
 
-Between 12:00:10 and 12:00:12 the key was still in memory, although it was already dead. No client could tell, because the only way to look at it is through the function that checks.
+## Step 1: one door to the data
 
-## Build it
+Put both dictionaries in a class and let every command go through it. If commands looked into the dictionary directly, one of them would sooner or later forget to check the deadline.
 
-| Command | Reply |
-|---|---|
-| `SET key value` | `OK`. Replaces any type and clears an old deadline |
-| `SET ... EX s` / `PX ms` | Also sets a deadline. Zero or less is an error |
-| `SET ... NX` / `XX` | Only if the key is missing / present. Otherwise null |
-| `GET key` | The value, or null |
-| `DEL key...` | How many keys were removed |
-| `EXISTS key...` | How many exist. A key named twice counts twice |
-| `TYPE key` | `string`, or `none` |
-| `KEYS pattern` | Matching keys, where `*` matches anything |
-| `EXPIRE key s`, `PERSIST key` | 1 if it changed something, otherwise 0 |
-| `TTL key`, `PTTL key` | Time left. -1 with no deadline, -2 with no key |
-| `INCR`, `DECR`, `INCRBY key n` | The new number. A missing key counts as 0 |
-
-Counters are ordinary strings that hold decimal digits. The range is a signed 64-bit integer; going past it is an error, and so is text that is not a whole number. Counting keeps the deadline.
-
-## Step by step
-
-**One door to the data.** Every command goes through `get`, `put` and `remove`. In later lessons these are where you wake waiting clients, mark watched keys and write the log.
-
-```python
+```python new store.py
+"""The data, and the deadlines of the keys that have one."""
+import random
 import time
+
+from resp import ReplyError
+
+WRONGTYPE = ("WRONGTYPE Operation against a key holding "
+             "the wrong kind of value")
+KINDS = {bytes: "string"}           # later chapters add their own
+
 
 def now_ms():
     return time.time_ns() // 1_000_000
 
-class Keyspace:
-    def __init__(self):
-        self.data = {}
-        self.deadlines = {}
 
-    def get(self, key):
+class Store:
+    def __init__(self, on_change, on_expire):
+        self.data = {}
+        self.deadlines = {}         # key -> clock time in milliseconds
+        self.on_change = on_change  # called after a key has changed
+        self.on_expire = on_expire  # called after a key died of old age
+
+    def is_expired(self, key):
         deadline = self.deadlines.get(key)
-        if deadline is not None and deadline <= now_ms():
-            self.remove(key)
-        return self.data.get(key)
+        return deadline is not None and deadline <= now_ms()
+
+    def get(self, key, kind=None):
+        """The value, or None. Checks the deadline on the way."""
+        if self.is_expired(key):
+            self.drop(key)
+            self.on_expire(key)
+        value = self.data.get(key)
+        if value is not None and kind and not isinstance(value, kind):
+            raise ReplyError(WRONGTYPE)
+        return value
 
     def put(self, key, value, keep_deadline=False):
         self.data[key] = value
         if not keep_deadline:
             self.deadlines.pop(key, None)
+        self.on_change(key)
 
-    def remove(self, key):
+    def set_deadline(self, key, deadline):
+        if deadline is None:
+            self.deadlines.pop(key, None)
+        else:
+            self.deadlines[key] = deadline
+        self.on_change(key)
+
+    def drop(self, key):
+        del self.data[key]
         self.deadlines.pop(key, None)
-        return self.data.pop(key, None) is not None
 
-keys = Keyspace()
-keys.put(b"code", b"1234")
-keys.deadlines[b"code"] = now_ms() - 1      # one millisecond ago
-assert keys.get(b"code") is None
-assert b"code" not in keys.data
+    def delete(self, key):
+        if self.get(key) is None:
+            return False
+        self.drop(key)
+        self.on_change(key)
+        return True
+
+    def live_keys(self):
+        return [k for k in list(self.data) if self.get(k) is not None]
+
+    def clear(self):
+        for key in list(self.data):
+            self.drop(key)
+            self.on_change(key)
+
+    def sweep(self):
+        """The background cleaner. Looks at 20 keys at a time."""
+        while self.deadlines:
+            size = min(20, len(self.deadlines))
+            sample = random.sample(list(self.deadlines), size)
+            dead = [key for key in sample if self.is_expired(key)]
+            for key in dead:
+                self.get(key)
+            if len(dead) * 4 < size:
+                return
 ```
 
-**Read numbers strictly.** Decide what is allowed first, then convert.
+`sweep` looks at a random handful. If a quarter or more of them were dead there are probably many others, so it goes round again. If few were dead, it stops and lets clients have the thread.
 
-```python
+`on_change` and `on_expire` are doorbells. Nobody answers them yet. From chapter 3 on, other parts of the server will want to know that a key has changed, and this is the single place that knows.
+
+## Step 2: read numbers strictly
+
+Clients send numbers as text. Python's `int()` is friendlier than Redis: it accepts `" 1"`, `"+1"` and `"1_000"`. Decide what is allowed first, then convert.
+
+```python new values.py
+"""Turning words from the client into numbers, strictly."""
 import re
 
-def whole_number(text):
+from resp import ReplyError
+
+NOT_WHOLE = "ERR value is not an integer or out of range"
+SYNTAX = "ERR syntax error"
+SMALLEST, LARGEST = -2**63, 2**63 - 1
+
+
+def whole_number(text, error=NOT_WHOLE):
     if not re.fullmatch(rb"0|-?[1-9][0-9]{0,18}", text):
-        raise ValueError("ERR value is not an integer or out of range")
+        raise ReplyError(error)
     number = int(text)
-    if not -2**63 <= number < 2**63:
-        raise ValueError("ERR value is not an integer or out of range")
+    if not SMALLEST <= number <= LARGEST:
+        raise ReplyError(error)
     return number
+```
+
+The part `{0,18}` allows 19 digits at most. That turns away a number with a million digits before Python spends time on it.
+
+```python try
+from resp import ReplyError
+from values import whole_number
 
 assert whole_number(b"-42") == -42
-for bad in (b"", b" 1", b"+1", b"01", b"-0", b"1_000", b"9223372036854775808"):
+for bad in (b"", b" 1", b"+1", b"01", b"-0", b"1_000", b"9" * 19):
     try:
         whole_number(bad)
-    except ValueError:
+    except ReplyError:
         continue
     raise AssertionError(bad)
 ```
 
-The `{0,18}` matters. It turns away a number with thousands of digits before Python tries to convert it.
+## Step 3: SET and GET
 
-**Read the options of SET in a loop.** They can come in any order, and some take a value. Walk through them with an iterator: `EX` pulls one more item from it. Reject what makes no sense together, such as `NX` with `XX`.
+`SET` takes options in any order, so walk through them one at a time. `EX` and `PX` use up one more word, the amount.
 
-**Then the background sweep.** Ten times a second, pick 20 random keys that have deadlines and drop the dead ones. If a quarter or more were dead, go round again at once.
+```python new strings.py
+"""Plain values, counters and deadlines."""
+import fnmatch
 
-## Why INCR exists
+from commands import MANY, command
+from resp import OK, ReplyError, Status
+from store import KINDS, now_ms
+from values import LARGEST, SMALLEST, SYNTAX, whole_number
 
-A client could `GET` a number, add one and `SET` it. Two clients doing that together can both read 5 and both write 6. One count is lost. `INCR` does the whole step inside the server, where nothing can come between.
 
-## Where people trip
+def deadline_from(amount, unit):
+    """A clock time from EX 10, PX 500 or PXAT <time>."""
+    scale = 1000 if unit == b"EX" else 1
+    start = 0 if unit == b"PXAT" else now_ms()
+    deadline = start + amount * scale
+    if not SMALLEST <= deadline <= LARGEST:
+        raise ReplyError("ERR invalid expire time")
+    return deadline
 
-- Confusing an empty value with a missing one. The first is `$0\r\n\r\n`, the second `$-1\r\n`. In languages where empty strings are falsy this slips in easily. The finished server had this bug in `INCR` until the tests caught it.
-- Parsing numbers with a forgiving function. Python's `int()` accepts `" 1"` and `"1_000"`. Redis does not.
-- Forgetting that a plain `SET` clears the deadline.
 
-## Check
+@command("SET", 2, MANY, writes=True)
+def set_value(server, session, key, value, *options):
+    condition = deadline = None
+    options = list(options)
+    while options:
+        option = options.pop(0).upper()
+        if option in (b"NX", b"XX") and condition is None:
+            condition = option
+        elif option in (b"EX", b"PX", b"PXAT") and options and not deadline:
+            amount = whole_number(options.pop(0))
+            if amount <= 0:
+                raise ReplyError("ERR invalid expire time in 'set' command")
+            deadline = deadline_from(amount, option)
+        else:
+            raise ReplyError(SYNTAX)
+    exists = server.store.get(key) is not None
+    if (condition == b"NX" and exists) or (condition == b"XX" and not exists):
+        return None
+    server.store.put(key, value)
+    server.log_as = [b"SET", key, value]
+    if deadline:
+        server.store.set_deadline(key, deadline)
+        server.log_as += [b"PXAT", deadline]
+    return OK
+
+
+@command("GET", 1)
+def get(server, session, key):
+    return server.store.get(key, bytes)
+```
+
+`NX` means "only if the key is new" and `XX` means "only if it exists".
+
+The lines with `log_as` do nothing useful today. In chapter 10 the server writes a diary of every change, and there "in 10 seconds" would be the wrong thing to write down. This is where the clock time is known, so it is noted here.
+
+## Step 4: counters
+
+[Figure: Two visitors at the same moment](https://jeyavardhan-l.github.io/creating-redis/strings.html#lost) Step through two web servers that both count a visit. Then switch to INCR and step through it again.
+
+A client could read a number, add one and store it. When two clients do that together, one of the visits gets lost. `INCR` does the whole step inside the server, where nothing can come between.
+
+A counter is an ordinary value that happens to hold digits.
+
+```python add strings.py
+def add(server, key, amount):
+    text = server.store.get(key, bytes)
+    total = (0 if text is None else whole_number(text)) + amount
+    if not SMALLEST <= total <= LARGEST:
+        raise ReplyError("ERR increment or decrement would overflow")
+    server.store.put(key, b"%d" % total, keep_deadline=True)
+    return total
+
+
+@command("INCR", 1, writes=True)
+def incr(server, session, key):
+    return add(server, key, 1)
+
+
+@command("DECR", 1, writes=True)
+def decr(server, session, key):
+    return add(server, key, -1)
+
+
+@command("INCRBY", 2, writes=True)
+def incrby(server, session, key, amount):
+    return add(server, key, whole_number(amount))
+```
+
+> **Trap.** Write `text is None`, and not `if not text`. An empty value is a value. `if not text` would treat `""` as a missing key and count from zero.
+
+## Step 5: the commands around them
+
+```python add strings.py
+@command("DEL", 1, MANY, writes=True)
+def delete(server, session, *keys):
+    return sum(server.store.delete(key) for key in keys)
+
+
+@command("EXISTS", 1, MANY)
+def exists(server, session, *keys):
+    return sum(server.store.get(key) is not None for key in keys)
+
+
+@command("TYPE", 1)
+def type_(server, session, key):
+    value = server.store.get(key)
+    return Status("none" if value is None else KINDS[type(value)])
+
+
+@command("KEYS", 1)
+def keys(server, session, pattern):
+    pattern = pattern.decode("latin-1")
+    return [key for key in server.store.live_keys()
+            if fnmatch.fnmatchcase(key.decode("latin-1"), pattern)]
+
+
+@command("DBSIZE", 0)
+def dbsize(server, session):
+    return len(server.store.live_keys())
+
+
+@command("FLUSHALL", 0, writes=True)
+def flushall(server, session):
+    server.store.clear()
+    return OK
+
+
+def expire_at(server, key, deadline):
+    if server.store.get(key) is None:
+        return 0
+    server.store.set_deadline(key, deadline)
+    server.log_as = [b"PEXPIREAT", key, deadline]
+    return 1
+
+
+@command("EXPIRE", 2, writes=True)
+def expire(server, session, key, seconds):
+    return expire_at(server, key, deadline_from(whole_number(seconds), b"EX"))
+
+
+@command("PEXPIREAT", 2, writes=True)
+def pexpireat(server, session, key, moment):
+    return expire_at(server, key, whole_number(moment))
+
+
+@command("PERSIST", 1, writes=True)
+def persist(server, session, key):
+    if server.store.get(key) is None or key not in server.store.deadlines:
+        return 0
+    server.store.set_deadline(key, None)
+    return 1
+
+
+@command("PTTL", 1)
+def pttl(server, session, key):
+    if server.store.get(key) is None:
+        return -2
+    deadline = server.store.deadlines.get(key)
+    return -1 if deadline is None else max(deadline - now_ms(), 0)
+
+
+@command("TTL", 1)
+def ttl(server, session, key):
+    left = pttl(server, session, key)
+    return left if left < 0 else (left + 500) // 1000
+```
+
+`TTL` means *time to live*. It answers -1 for a key without a deadline and -2 for a key that does not exist.
+
+## Step 6: connect the store to the server
+
+```python imports server.py
+from store import Store
+```
+
+```python extend server.py Server.__init__
+        self.store = Store(self.key_changed, self.key_expired)
+        self.changed = False        # has a command changed anything?
+        self.log_as = None          # chapter 10 reads this
+```
+
+```python inside server.py Server
+    def key_changed(self, key):
+        """The store calls this after every change."""
+        self.changed = True
+
+    def key_expired(self, key):
+        """The store calls this when a key has died of old age."""
+
+    async def housekeeping(self):
+        while True:
+            await asyncio.sleep(0.1)
+            self.store.sweep()
+```
+
+The background cleaner needs to be started next to the listener:
+
+```python replace server.py Server.serve
+    async def serve(self):
+        loop = asyncio.get_running_loop()
+        listener = await loop.create_server(
+            lambda: Connection(self), "127.0.0.1", self.options.port)
+        print(f"Ready on port {self.options.port}", flush=True)
+        self.tasks = [asyncio.create_task(self.housekeeping())]
+        await listener.serve_forever()
+```
+
+And the new commands have to be loaded:
+
+```python imports main.py
+import strings
+```
+
+## See it work
+
+Restart your server, then:
+
+```
+python talk.py
+6379> SET front "<h1>Tonight</h1>" EX 10
+OK
+6379> TTL front
+(number) 8
+6379> GET front
+"<h1>Tonight</h1>"
+```
+
+Wait a few seconds and ask again. You get `(nothing)`.
 
 ```
 python check.py 2
 ```
 
+## Say it out loud
+
+**In:** How does Redis delete expired keys without a timer for each one?
+
+**Out:** In two ways. Every read checks the deadline first, so a client never sees a dead key. And several times a second the server takes a small random sample of the keys that have deadlines and removes the dead ones, repeating while many of them are dead. The first keeps answers right, the second gives the memory back.
+
 ## Test yourself
 
-<details><summary>Why is checking on access not enough by itself?</summary>
+<details><summary>Is checking on access not enough?</summary>
 
-The answers would be right, but a key that nobody asks for again would stay in memory forever. Think of login sessions: most are never read after they expire.
+The answers would be right. But a key that nobody asks for again would stay in memory forever. Think of login sessions: most are never read after they expire.
 </details>
 
-<details><summary>Why is the background sweep not enough by itself?</summary>
+<details><summary>Should INCR keep the deadline of a key?</summary>
 
-It runs now and then and looks at a sample. A key could be read after its deadline and before the sweep reaches it, and the client would get a value that should be gone.
+Yes. It changes the value of the same key. That makes a simple rate limit possible: count requests in a key that disappears after a minute.
 </details>
 
-<details><summary>Should INCR on a key with 50 seconds left keep the deadline?</summary>
+<details><summary>Why does a plain SET remove the old deadline?</summary>
 
-Yes. It changes the value of the same key. This is what makes simple rate limits work: count requests in a key that disappears after a minute.
+It stores a new value, and the old deadline belonged to the old one. Forgetting this leads to values that vanish for no visible reason.
 </details>
-
-## Go further
-
-Your background sweep must not stall the server when a million keys expire together. Look at a small sample and go again only if many of them were dead. Why is sampling good enough here?
-
-Reference: [keyspace.py](../reference/keyspace.py), [strings.py](../reference/commands/strings.py). Manual: [SET](https://redis.io/docs/latest/commands/set/), [EXPIRE](https://redis.io/docs/latest/commands/expire/).

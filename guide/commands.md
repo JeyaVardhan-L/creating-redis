@@ -1,12 +1,12 @@
-# Commands
+# Every command
 
-All 64 commands the finished server knows, with the lesson that covers each one.
+What each command does, and which chapter builds it.
 
-Square brackets mark optional parts, and `...` means that the part before it can repeat. Commands with no lesson task of their own are listed under the closest one.
+Square brackets mark optional parts, and `...` means that the part before it can repeat. A few commands exist only in the finished server in `reference/`. They are marked "extra".
 
 ## Connection
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `PING [text]` | `PONG`, or the text | [1](../lessons/01_protocol.md) |
 | `ECHO text` | The text | [1](../lessons/01_protocol.md) |
@@ -18,7 +18,7 @@ Square brackets mark optional parts, and `...` means that the part before it can
 
 ## Keys
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `DEL key...` | Number of keys removed | [2](../lessons/02_strings.md) |
 | `EXISTS key...` | Number of keys that exist | [2](../lessons/02_strings.md) |
@@ -27,7 +27,7 @@ Square brackets mark optional parts, and `...` means that the part before it can
 | `DBSIZE` | Number of keys | [2](../lessons/02_strings.md) |
 | `FLUSHALL` | Removes everything | [2](../lessons/02_strings.md) |
 | `EXPIRE key seconds` | 1 if the deadline was set | [2](../lessons/02_strings.md) |
-| `PEXPIRE key ms` | The same in milliseconds | [2](../lessons/02_strings.md) |
+| `PEXPIRE key ms` | The same in milliseconds | Extra |
 | `PEXPIREAT key time` | The same with a clock time in ms | [10](../lessons/10_append_log.md) |
 | `PERSIST key` | Removes the deadline | [2](../lessons/02_strings.md) |
 | `TTL key` | Seconds left, -1 or -2 | [2](../lessons/02_strings.md) |
@@ -35,9 +35,9 @@ Square brackets mark optional parts, and `...` means that the part before it can
 
 ## Strings and bits
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
-| `SET key value [NX or XX] [GET] [EX, PX, EXAT, PXAT n] [KEEPTTL]` | `OK`, or null if not set | [2](../lessons/02_strings.md) |
+| `SET key value [NX or XX] [EX, PX or PXAT n]` | `OK`, or null if not set | [2](../lessons/02_strings.md) |
 | `GET key` | The value or null | [2](../lessons/02_strings.md) |
 | `INCR key` | The new number | [2](../lessons/02_strings.md) |
 | `DECR key` | The new number | [2](../lessons/02_strings.md) |
@@ -49,7 +49,7 @@ Square brackets mark optional parts, and `...` means that the part before it can
 
 ## Lists
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `RPUSH key item...` | New length | [3](../lessons/03_lists.md) |
 | `LPUSH key item...` | New length | [3](../lessons/03_lists.md) |
@@ -62,7 +62,7 @@ Square brackets mark optional parts, and `...` means that the part before it can
 
 ## Sorted sets and places
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `ZADD key [NX or XX] [CH] score member...` | Number added | [4](../lessons/04_sorted_sets.md) |
 | `ZCARD key` | Size | [4](../lessons/04_sorted_sets.md) |
@@ -73,11 +73,11 @@ Square brackets mark optional parts, and `...` means that the part before it can
 | `GEOADD key lon lat member...` | Number added | [5](../lessons/05_geo.md) |
 | `GEOPOS key member...` | Positions | [5](../lessons/05_geo.md) |
 | `GEODIST key a b [unit]` | Distance or null | [5](../lessons/05_geo.md) |
-| `GEOSEARCH key from BYRADIUS r unit [ASC or DESC] [COUNT n] [WITHDIST]` | Members inside the circle | [5](../lessons/05_geo.md) |
+| `GEOSEARCH key from BYRADIUS r unit [ASC or DESC] [COUNT n]` | Members inside the circle | [5](../lessons/05_geo.md) |
 
 ## Streams
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `XADD key id field value...` | The ID | [7](../lessons/07_streams.md) |
 | `XLEN key` | Number of entries | [7](../lessons/07_streams.md) |
@@ -86,7 +86,7 @@ Square brackets mark optional parts, and `...` means that the part before it can
 
 ## Transactions
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `MULTI` | Starts queueing | [8](../lessons/08_transactions.md) |
 | `EXEC` | Runs the queue | [8](../lessons/08_transactions.md) |
@@ -96,7 +96,7 @@ Square brackets mark optional parts, and `...` means that the part before it can
 
 ## Pub/sub
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `SUBSCRIBE channel...` | One reply for each channel | [9](../lessons/09_pubsub.md) |
 | `UNSUBSCRIBE [channel...]` | One reply for each channel | [9](../lessons/09_pubsub.md) |
@@ -104,11 +104,11 @@ Square brackets mark optional parts, and `...` means that the part before it can
 
 ## Saving, copying and access
 
-| Command | Reply | Lesson |
+| Command | Reply | Chapter |
 |---|---|---|
 | `SAVE` | Writes a snapshot | [11](../lessons/11_snapshots.md) |
-| `BGREWRITEAOF` | Starts a fresh, shorter log | [10](../lessons/10_append_log.md) |
+| `BGREWRITEAOF` | Starts a fresh, shorter log | Extra |
 | `REPLCONF option value` | Used between master and replica | [12](../lessons/12_replication.md) |
 | `PSYNC id offset` | Asks for a copy of the data | [12](../lessons/12_replication.md) |
 | `WAIT n ms` | Replicas that have your last write | [12](../lessons/12_replication.md) |
-| `ACL WHOAMI, USERS, GETUSER, SETUSER` | Users and passwords | [13](../lessons/13_access.md) |
+| `ACL WHOAMI, GETUSER, SETUSER` | Users and passwords | [13](../lessons/13_access.md) |

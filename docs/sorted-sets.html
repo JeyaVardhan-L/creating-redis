@@ -1,127 +1,236 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lesson 4: Sorted sets · kvlab</title>
-<meta name="description" content="Keep names ordered by a number, as in a leaderboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>4. Who is on top · Build Redis</title>
+<meta name="description" content="Keep names in order of a number, and find anyone’s place at once.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html">
-<meta property="og:title" content="Lesson 4: Sorted sets · kvlab">
-<meta property="og:description" content="Keep names ordered by a number, as in a leaderboard.">
+<meta property="og:title" content="4. Who is on top · Build Redis">
+<meta property="og:description" content="Keep names in order of a number, and find anyone’s place at once.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/sorted-sets.html">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
-<link rel="stylesheet" href="style.css">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><div class="container bar__in">
-<a class="brand" href="index.html">kvlab</a>
-<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
-<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
-</div></header>
-<div class="container read">
-<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html" aria-current="page"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
-<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html" aria-current="page"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
-<main id="main" class="prose">
-<h1>Sorted sets</h1>
-<p>Keep names ordered by a number, as in a leaderboard.</p>
-<h2 id="the-idea">The idea</h2>
-<p>A sorted set answers two kinds of question. “What is Ana’s score?” wants a dictionary. “Who are the top ten?” wants an ordered list. Neither structure is good at both, so keep both and update them together.</p>
-<p>The order is by score, then by the member’s bytes when scores are equal. If you store <code>(score, member)</code> pairs, ordinary tuple comparison gives you that.</p>
-<p>To move a member you must find its old pair in the ordered list. You know the old score from the dictionary, so a binary search gets you there. Remove the old pair, then insert the new one.</p>
-<h2 id="two-views-of-the-same-data">Two views of the same data</h2>
-<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>scores (dictionary)          order (sorted pairs)
-ana -&gt; 10                    (10, ana)      rank 0
-bo  -&gt; 20                    (20, bea)      rank 1
-bea -&gt; 20                    (20, bo)       rank 2
+<header class="topbar">
+<a class="brand" href="index.html">Build Redis <span>/ field guide</span></a>
+<nav class="nav" aria-label="Main"><a href="index.html">Guide</a><a href="story.html" class="opt">Story</a><a href="commands.html">Commands</a><a href="test.html">Test</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+</header>
+<main class="page" id="main">
+<div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
+<div class="divider">04 &middot; Who is on top</div>
+<article>
+<header class="chapter-head"><span class="num">CHAPTER 04</span><h1>Who is on top</h1><p class="lede">Keep names in order of a number, and find anyone’s place at once.</p></header>
+<div class="prose">
+<details class="jump"><summary>On this page</summary><ol><li><a href="#two-questions-two-structures">Two questions, two structures</a></li><li><a href="#finding-a-place-by-halving">Finding a place by halving</a></li><li><a href="#step-1-one-class-holds-both">Step 1: one class holds both</a></li><li><a href="#step-2-write-scores-the-way-redis-does">Step 2: write scores the way Redis does</a></li><li><a href="#step-3-add-with-all-or-nothing">Step 3: add, with all or nothing</a></li><li><a href="#step-4-ask">Step 4: ask</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#what-redis-does-instead">What Redis does instead</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
+<p>Nightowl wants a “hot tonight” board: the ten shows that sold the most tickets, always up to date. Sales come in all the time, so the order keeps changing. Sorting everything again after each sale would be a waste.</p>
+<p>A <em>sorted set</em> holds names, each with a number called its <em>score</em>, and it is always in order.</p>
+<h2 id="two-questions-two-structures">Two questions, two structures</h2>
+<p>Look at what people ask:</p>
+<ul><li>“How many tickets did Luna sell?” You know the name and want the number. That calls for a dictionary.</li><li>“Which ten sold the most?” You want an order. That calls for a sorted list.</li></ul>
+<p>Neither structure is good at both, so keep both and always change them together.</p>
+<figure class="fig" id="twoviews"><span class="fig-label">FIG_009</span><div class="fig-body" data-fig="twoviews"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>The same data, twice</b> Sell tickets for a show and step through what has to happen. The dictionary tells you where to look in the list.</figcaption></figure>
+<p>The middle step is the clever one. To move Luna, you first have to find her old pair in the sorted list. You know her old score from the dictionary, so you know exactly which pair to look for.</p>
+<p>When two names have the same score, they are ordered by name. The same data always comes back in the same order.</p>
+<h2 id="finding-a-place-by-halving">Finding a place by halving</h2>
+<p>A sorted list can be searched the way you look up a word in a paper dictionary. Open it in the middle, see which half your word is in, and forget the other half.</p>
+<figure class="fig" id="halving"><span class="fig-label">FIG_010</span><div class="fig-body" data-fig="halving"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>Searching by halving</b> Pick a number to look for and step. Each look throws half of what is left away.</figcaption></figure>
+<p>Sixteen items take four or five looks. A million items take about twenty. Python has this ready in the <code>bisect</code> module.</p>
+<h2 id="step-1-one-class-holds-both"><span class="step">Step 1</span>One class holds both</h2>
+<p>Commands never touch the dictionary or the list themselves. They call <code>add</code> and <code>remove</code>, and those keep the two in step.</p>
+<div class="excerpt"><header><span><b>sorted_sets.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="sorted_sets.py: New file"><code data-code><span class="tk-s">"""Names in order of a score."""</span>
+<span class="tk-k">import</span> math
+<span class="tk-k">from</span> bisect <span class="tk-k">import</span> bisect_left, insort
+
+<span class="tk-k">from</span> commands <span class="tk-k">import</span> MANY, command
+<span class="tk-k">from</span> resp <span class="tk-k">import</span> ReplyError
+<span class="tk-k">from</span> store <span class="tk-k">import</span> KINDS
+<span class="tk-k">from</span> values <span class="tk-k">import</span> SYNTAX, decimal, positions, whole_number
+
+
+<span class="tk-k">class</span> SortedSet:
+    <span class="tk-k">def</span> __init__(self):
+        self.scores = {}            <span class="tk-c"># name -&gt; score</span>
+        self.order = []             <span class="tk-c"># (score, name), always sorted</span>
+
+    <span class="tk-k">def</span> __len__(self):
+        <span class="tk-k">return</span> len(self.scores)
+
+    <span class="tk-k">def</span> add(self, name, score):
+        <span class="tk-s">"""Returns True if the name is new."""</span>
+        is_new = name <span class="tk-k">not</span> <span class="tk-k">in</span> self.scores
+        <span class="tk-k">if</span> <span class="tk-k">not</span> is_new:
+            self.remove(name)
+        self.scores[name] = score
+        insort(self.order, (score, name))
+        <span class="tk-k">return</span> is_new
+
+    <span class="tk-k">def</span> remove(self, name):
+        <span class="tk-k">if</span> name <span class="tk-k">not</span> <span class="tk-k">in</span> self.scores:
+            <span class="tk-k">return</span> <span class="tk-k">False</span>
+        pair = (self.scores.pop(name), name)
+        <span class="tk-k">del</span> self.order[bisect_left(self.order, pair)]
+        <span class="tk-k">return</span> <span class="tk-k">True</span>
+
+    <span class="tk-k">def</span> rank(self, name):
+        <span class="tk-k">if</span> name <span class="tk-k">not</span> <span class="tk-k">in</span> self.scores:
+            <span class="tk-k">return</span> <span class="tk-k">None</span>
+        <span class="tk-k">return</span> bisect_left(self.order, (self.scores[name], name))
+
+
+KINDS[SortedSet] = <span class="tk-s">"zset"</span>
 </code></pre></div>
-<p>Now <code>ZADD race 5 bo</code> arrives. The dictionary says that bo’s old score was 20, so the pair to remove is <code>(20, bo)</code>. The new pair <code>(5, bo)</code> goes to the front, and the dictionary is updated. Miss one of these three steps and the two views disagree from then on.</p>
-<h2 id="build-it">Build it</h2>
-<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>ZADD key score member...</code></td><td>How many members are new</td></tr><tr><td><code>ZADD key CH ...</code></td><td>New and changed members together</td></tr><tr><td><code>ZADD key NX ...</code> / <code>XX ...</code></td><td>Only add / only update</td></tr><tr><td><code>ZRANGE key start stop</code></td><td>Members in order. <code>REV</code> turns it round</td></tr><tr><td><code>ZRANGE ... WITHSCORES</code></td><td>Member, score, member, score...</td></tr><tr><td><code>ZRANK key member</code></td><td>Position from 0, or null</td></tr><tr><td><code>ZSCORE key member</code></td><td>The score as text, or null</td></tr><tr><td><code>ZCARD key</code>, <code>ZREM key member...</code></td><td>Size; how many were removed</td></tr></tbody></table></div>
-<p>Scores are 64-bit floats. Print whole numbers without a decimal point: <code>10</code>, not <code>10.0</code>. Infinity is allowed as <code>inf</code> and <code>-inf</code>. “Not a number” is refused, because it has no place in an order.</p>
-<h2 id="step-by-step">Step by step</h2>
-<p><strong>Put both structures behind one class.</strong> No command should be able to touch only one of them.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">from</span> bisect <span class="k">import</span> bisect_left, insort
+<p>Python compares pairs from left to right: first the scores, and if they are equal, the names. That is exactly the order you want, for free.</p>
+<div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> sorted_sets <span class="tk-k">import</span> SortedSet
 
-<span class="k">class</span> SortedSet:
-    <span class="k">def</span> __init__(self):
-        self.scores = {}
-        self.order = []
+board = SortedSet()
+<span class="tk-k">for</span> name, score <span class="tk-k">in</span> [(<span class="tk-s">b"luna"</span>, 10), (<span class="tk-s">b"volt"</span>, 20), (<span class="tk-s">b"echo"</span>, 20)]:
+    <span class="tk-k">assert</span> board.add(name, score)
+<span class="tk-k">assert</span> [name <span class="tk-k">for</span> _, name <span class="tk-k">in</span> board.order] == [<span class="tk-s">b"luna"</span>, <span class="tk-s">b"echo"</span>, <span class="tk-s">b"volt"</span>]
+<span class="tk-k">assert</span> <span class="tk-k">not</span> board.add(<span class="tk-s">b"volt"</span>, 5)              <span class="tk-c"># moved, not new</span>
+<span class="tk-k">assert</span> board.rank(<span class="tk-s">b"volt"</span>) == 0
+</code></pre></div>
+<h2 id="step-2-write-scores-the-way-redis-does"><span class="step">Step 2</span>Write scores the way Redis does</h2>
+<p>Scores are decimal numbers. Whole ones are shown without a point: <code>10</code>, not <code>10.0</code>.</p>
+<div class="excerpt"><header><span><b>sorted_sets.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="sorted_sets.py: Add to the end"><code data-code><span class="tk-k">def</span> show_score(score):
+    <span class="tk-k">if</span> math.isinf(score):
+        <span class="tk-k">return</span> <span class="tk-s">"inf"</span> <span class="tk-k">if</span> score &gt; 0 <span class="tk-k">else</span> <span class="tk-s">"-inf"</span>
+    <span class="tk-k">if</span> score == int(score) <span class="tk-k">and</span> abs(score) &lt; 1e17:
+        <span class="tk-k">return</span> str(int(score))
+    <span class="tk-k">return</span> repr(score)
+</code></pre></div>
+<p>Infinity is checked first, because <code>int()</code> fails on it. It is a useful score: <code>+inf</code> always sorts last.</p>
+<h2 id="step-3-add-with-all-or-nothing"><span class="step">Step 3</span>Add, with all or nothing</h2>
+<p><code>ZADD board 1 luna oops volt</code> has a bad second score. It must not add <code>luna</code> and then fail. So check all the input first, and only then change data. Make this a habit in every command: an error leaves no trace.</p>
+<div class="excerpt"><header><span><b>sorted_sets.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="sorted_sets.py: Add to the end"><code data-code><span class="tk-k">def</span> add_all(server, key, pairs, flags=()):
+    <span class="tk-s">"""Add (score, name) pairs. Chapter 5 uses this as well."""</span>
+    known = server.store.get(key, SortedSet)
+    <span class="tk-k">if</span> known <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">and</span> <span class="tk-s">b"XX"</span> <span class="tk-k">in</span> flags:
+        <span class="tk-k">return</span> 0
+    names = server.store.get_or_create(key, SortedSet)
+    added = moved = 0
+    <span class="tk-k">for</span> score, name <span class="tk-k">in</span> pairs:
+        old = names.scores.get(name)
+        <span class="tk-k">if</span> old <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">and</span> <span class="tk-s">b"XX"</span> <span class="tk-k">in</span> flags:
+            <span class="tk-k">continue</span>
+        <span class="tk-k">if</span> old <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span> <span class="tk-k">and</span> <span class="tk-s">b"NX"</span> <span class="tk-k">in</span> flags:
+            <span class="tk-k">continue</span>
+        <span class="tk-k">if</span> names.add(name, score):
+            added += 1
+        <span class="tk-k">elif</span> old != score:
+            moved += 1
+    <span class="tk-k">if</span> added <span class="tk-k">or</span> moved:
+        server.store.changed(key)
+    <span class="tk-k">return</span> added + moved <span class="tk-k">if</span> <span class="tk-s">b"CH"</span> <span class="tk-k">in</span> flags <span class="tk-k">else</span> added
 
-    <span class="k">def</span> add(self, member, score):
-        is_new = member <span class="k">not</span> <span class="k">in</span> self.scores
-        <span class="k">if</span> <span class="k">not</span> is_new:
-            self.remove(member)
-        self.scores[member] = score
-        insort(self.order, (score, member))
-        <span class="k">return</span> is_new
 
-    <span class="k">def</span> remove(self, member):
-        pair = (self.scores.pop(member), member)
-        <span class="k">del</span> self.order[bisect_left(self.order, pair)]
+@command(<span class="tk-s">"ZADD"</span>, 3, MANY, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> zadd(server, session, key, *words):
+    words, flags = list(words), set()
+    <span class="tk-k">while</span> words <span class="tk-k">and</span> words[0].upper() <span class="tk-k">in</span> (<span class="tk-s">b"NX"</span>, <span class="tk-s">b"XX"</span>, <span class="tk-s">b"CH"</span>):
+        flags.add(words.pop(0).upper())
+    <span class="tk-k">if</span> <span class="tk-k">not</span> words <span class="tk-k">or</span> len(words) % 2 <span class="tk-k">or</span> {<span class="tk-s">b"NX"</span>, <span class="tk-s">b"XX"</span>} &lt;= flags:
+        <span class="tk-k">raise</span> ReplyError(SYNTAX)
+    pairs = [(decimal(score), name)
+             <span class="tk-k">for</span> score, name <span class="tk-k">in</span> zip(words[::2], words[1::2])]
+    <span class="tk-k">return</span> add_all(server, key, pairs, flags)
+</code></pre></div>
+<p><code>NX</code> only adds new names, <code>XX</code> only moves known ones, and <code>CH</code> makes the reply count both.</p>
+<h2 id="step-4-ask"><span class="step">Step 4</span>Ask</h2>
+<p><code>ZRANGE</code> counts positions exactly like <code>LRANGE</code>, so <code>positions</code> from chapter 3 does the work again.</p>
+<div class="excerpt"><header><span><b>sorted_sets.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="sorted_sets.py: Add to the end"><code data-code>@command(<span class="tk-s">"ZRANGE"</span>, 3, 5)
+<span class="tk-k">def</span> zrange(server, session, key, start, stop, *options):
+    options = {option.upper() <span class="tk-k">for</span> option <span class="tk-k">in</span> options}
+    <span class="tk-k">if</span> <span class="tk-k">not</span> options &lt;= {<span class="tk-s">b"REV"</span>, <span class="tk-s">b"WITHSCORES"</span>}:
+        <span class="tk-k">raise</span> ReplyError(SYNTAX)
+    start, stop = whole_number(start), whole_number(stop)
+    names = server.store.get(key, SortedSet)
+    <span class="tk-k">if</span> names <span class="tk-k">is</span> <span class="tk-k">None</span>:
+        <span class="tk-k">return</span> []
+    order = names.order[::-1] <span class="tk-k">if</span> <span class="tk-s">b"REV"</span> <span class="tk-k">in</span> options <span class="tk-k">else</span> names.order
+    low, high = positions(start, stop, len(order))
+    reply = []
+    <span class="tk-k">for</span> score, name <span class="tk-k">in</span> order[low:high]:
+        reply.append(name)
+        <span class="tk-k">if</span> <span class="tk-s">b"WITHSCORES"</span> <span class="tk-k">in</span> options:
+            reply.append(show_score(score))
+    <span class="tk-k">return</span> reply
 
-    <span class="k">def</span> rank(self, member):
-        <span class="k">return</span> bisect_left(self.order, (self.scores[member], member))
 
-race = SortedSet()
-<span class="k">for</span> member, score <span class="k">in</span> [(<span class="s">b"ana"</span>, 10.0), (<span class="s">b"bo"</span>, 20.0), (<span class="s">b"bea"</span>, 20.0)]:
-    <span class="k">assert</span> race.add(member, score)
-<span class="k">assert</span> race.rank(<span class="s">b"bo"</span>) == 2
-<span class="k">assert</span> <span class="k">not</span> race.add(<span class="s">b"bo"</span>, 5.0)               <span class="c"># moved, not new</span>
-<span class="k">assert</span> race.rank(<span class="s">b"bo"</span>) == 0
-<span class="k">assert</span> [m <span class="k">for</span> _, m <span class="k">in</span> race.order] == [<span class="s">b"bo"</span>, <span class="s">b"ana"</span>, <span class="s">b"bea"</span>]
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p><code>bisect_left</code> finds a position by halving the list again and again. A million members take about 20 comparisons.</p>
-<p><strong>Print scores as Redis does.</strong> Whole numbers have no decimal point, and other numbers use the shortest text that reads back as the same float.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> math
+@command(<span class="tk-s">"ZRANK"</span>, 2)
+<span class="tk-k">def</span> zrank(server, session, key, name):
+    names = server.store.get(key, SortedSet)
+    <span class="tk-k">return</span> names.rank(name) <span class="tk-k">if</span> names <span class="tk-k">else</span> <span class="tk-k">None</span>
 
-<span class="k">def</span> show_score(score):
-    <span class="k">if</span> math.isinf(score):
-        <span class="k">return</span> <span class="s">"inf"</span> <span class="k">if</span> score &gt; 0 <span class="k">else</span> <span class="s">"-inf"</span>
-    <span class="k">if</span> score == int(score) <span class="k">and</span> abs(score) &lt; 1e17:
-        <span class="k">return</span> str(int(score))
-    <span class="k">return</span> repr(score)
 
-<span class="k">assert</span> [show_score(s) <span class="k">for</span> s <span class="k">in</span> (10.0, 20.5, 0.1, -3.0)] == [<span class="s">"10"</span>, <span class="s">"20.5"</span>, <span class="s">"0.1"</span>, <span class="s">"-3"</span>]
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p>Check for infinity first: <code>int()</code> fails on it.</p>
-<p><strong>Reuse your range function.</strong> <code>ZRANGE</code> counts positions just as <code>LRANGE</code> does. For <code>REV</code>, reverse the order first and then take the range.</p>
-<p><strong>Remove empty sets.</strong> When the last member goes, the key goes too, as with lists.</p>
-<h2 id="all-or-nothing">All or nothing</h2>
-<p><code>ZADD z 1 a oops b</code> has a bad second score. It must not add <code>a</code> and then fail. Check all the input first, then change the data. Do this in every command: a command that returns an error should leave no trace.</p>
-<h2 id="what-redis-uses">What Redis uses</h2>
-<p>Inserting into a sorted array moves everything after the new item, which is O(n). Redis uses a skip list: a linked list with extra lanes, where each node is given a random number of lanes. Searches start in the fastest lane and drop down as they get close, taking O(log n) steps on average. Each link also stores how many nodes it jumps over, which gives the rank without counting.</p>
-<p>A sorted array is fine here, since moving memory is quick.</p>
-<h2 id="check">Check</h2>
-<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 4
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+@command(<span class="tk-s">"ZSCORE"</span>, 2)
+<span class="tk-k">def</span> zscore(server, session, key, name):
+    names = server.store.get(key, SortedSet)
+    <span class="tk-k">if</span> names <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">or</span> name <span class="tk-k">not</span> <span class="tk-k">in</span> names.scores:
+        <span class="tk-k">return</span> <span class="tk-k">None</span>
+    <span class="tk-k">return</span> show_score(names.scores[name])
+
+
+@command(<span class="tk-s">"ZCARD"</span>, 1)
+<span class="tk-k">def</span> zcard(server, session, key):
+    <span class="tk-k">return</span> len(server.store.get(key, SortedSet) <span class="tk-k">or</span> ())
+
+
+@command(<span class="tk-s">"ZREM"</span>, 2, MANY, writes=<span class="tk-k">True</span>)
+<span class="tk-k">def</span> zrem(server, session, key, *gone):
+    names = server.store.get(key, SortedSet)
+    <span class="tk-k">if</span> names <span class="tk-k">is</span> <span class="tk-k">None</span>:
+        <span class="tk-k">return</span> 0
+    removed = sum(names.remove(name) <span class="tk-k">for</span> name <span class="tk-k">in</span> gone)
+    <span class="tk-k">if</span> removed:
+        server.store.changed(key)
+    <span class="tk-k">return</span> removed
+</code></pre></div>
+<div class="excerpt"><header><span><b>main.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Add to the imports"><code data-code><span class="tk-k">import</span> sorted_sets
+</code></pre></div>
+<h2 id="see-it-work">See it work</h2>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
+6379&gt; ZADD board 120 luna 340 volt 95 echo
+(number) 3
+6379&gt; ZRANGE board 0 1 REV WITHSCORES
+1) "volt"
+2) "340"
+3) "luna"
+4) "120"
+6379&gt; ZRANK board luna
+(number) 1
+</code></pre></div>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 4
+</code></pre></div>
+<h2 id="what-redis-does-instead">What Redis does instead</h2>
+<p>Putting something into the middle of a sorted array moves everything after it. For small boards that is quick. Redis is built for millions of names and uses a <em>skip list</em>: a chain of items with extra lanes on top. The higher the lane, the more items it jumps over.</p>
+<figure class="fig" id="skiplist"><span class="fig-label">FIG_011</span><div class="fig-body" data-fig="skiplist"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>A skip list</b> Pick a target. The search starts in the top lane, goes right while it can, and drops one lane when the next stop would be too far.</figcaption></figure>
+<p>It finds things about as fast as halving does, and adding an item changes a few links and moves nothing.</p>
+<h2 id="say-it-out-loud">Say it out loud</h2>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">Why does a sorted set keep its data twice?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Because two kinds of questions are asked. A dictionary gives the score of a name at once. An ordered structure gives the top ten, a range or a rank. The dictionary also helps to update the order: it knows the old score, and with that the old pair can be found quickly and moved.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
-<details><summary>Why keep the dictionary, if the ordered list holds the scores as well?</summary>
-<p>To find a member in the ordered list by name you would have to look at every pair. The dictionary gives the score at once, and with the score you can search by halving.</p>
+<details><summary>What if “not a number” were allowed as a score?</summary>
+<p>Every comparison with it is false, so it is neither before nor after anything. Halving needs a clear order, and one such value could hide its neighbours. Redis refuses it, and so does <code>decimal</code>.</p>
 </details>
-<details><summary>Two members have the same score. Is their order random?</summary>
-<p>No. They are ordered by name, byte by byte. The same data always comes back in the same order, which matters when a client reads a long set page by page.</p>
+<details><summary>Two shows sold the same number of tickets. Is their order random?</summary>
+<p>No. They are ordered by name, byte by byte. A client that reads a long board page by page never sees a name twice for that reason.</p>
 </details>
-<details><summary>What would go wrong if “not a number” were allowed as a score?</summary>
-<p>Every comparison with it is false, so it is neither before nor after any other score. Searching by halving relies on a consistent order, and one such value could hide its neighbours.</p>
-</details>
-<h2 id="go-further">Go further</h2>
-<p>Write the skip list. Put it behind the same <code>add</code>, <code>remove</code> and <code>rank</code> functions and time both with 1,000, 100,000 and 1,000,000 members. Find out where it starts to win.</p>
-<p>Reference: <code>SortedSet</code> in <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/keyspace.py">keyspace.py</a>, <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/commands/sortedsets.py">sortedsets.py</a>. Manual: <a href="https://redis.io/docs/latest/develop/data-types/sorted-sets/">Sorted sets</a>.</p>
-<div class="done"><p>Finished when <code>python check.py 4</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="04_sorted_sets" hidden>Mark as done</button></div>
-<nav class="turn" aria-label="Before and next"><a href="lists.html"><span>Before this</span>Lists</a><a href="geo.html"><span>Next</span>Geo</a></nav>
-</main>
-<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#two-views-of-the-same-data">Two views of the same data</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#all-or-nothing">All or nothing</a></li><li><a href="#what-redis-uses">What Redis uses</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+<div class="done"><p>Does <code>python check.py 4</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="04_sorted_sets" hidden>Mark as done</button></div>
 </div>
-<footer class="foot"><div class="container foot__in">
-<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
-<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
-</div></footer>
+</article>
+<nav class="pager measure" aria-label="Before and next"><a href="lists.html"><small>&larr; Before</small>Wait for work</a><a href="geo.html"><small>Next &rarr;</small>Concerts near me</a></nav>
+<footer class="footer">
+<span>An independent course, not connected to Redis Ltd. For learning, not for real data.</span>
+<span><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></span>
+</footer>
+</main>
+<script src="assets/site.js" defer></script>
+<script src="assets/figures.js" defer></script>
 </body>
 </html>

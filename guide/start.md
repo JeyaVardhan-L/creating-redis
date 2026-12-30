@@ -1,22 +1,36 @@
-# Start here
+# Before you begin
 
-Get the course onto your computer, run the first check, and see how a lesson works.
+Six words, one download, and a first check that fails on purpose.
+
+You do not need to know Redis or anything about networks. You should have written small programs before, and know what a function, a dictionary and a class are.
+
+## Six words that make the rest easy
+
+**Server.** A program that waits for questions and answers them. Your laptop becomes one the moment you start such a program on it.
+
+**Client.** The program that asks. In this course the main client is the website of Nightowl, a small ticket shop.
+
+**Port.** A number that says which program on a computer a message is for. Redis uses 6379, and so will you.
+
+**Byte.** A number from 0 to 255. Everything that travels through a network or lies in a file is a row of bytes. Letters are too: `A` is 65.
+
+**Key and value.** A name, and what is stored under it. In `SET city Oslo`, the key is `city` and the value is `Oslo`.
+
+**Redis.** A server that keeps keys and values in memory, where they can be read far faster than from a disk. It is used behind a great many websites. You will build a smaller one that speaks the same language, so programs written for Redis can talk to yours.
 
 ## What you need
 
-- Python 3.12 or newer. The checker uses it even if you write your server in another language.
-- Git, to download the course and to save your progress.
-- A text editor you like.
+- Python 3.12 or newer
+- Git, to download the course
+- Any text editor
 
-Nothing else has to be installed. You should be comfortable with functions, loops, dictionaries and classes in some language. You do not need to know Redis or network programming.
-
-Check your Python version:
+There is nothing else to install. Check your Python version:
 
 ```
 python --version
 ```
 
-On macOS and Linux the command may be `python3`. In that case, use `python3` wherever the course says `python`.
+On macOS and Linux the command may be `python3`. In that case use `python3` wherever this guide says `python`.
 
 ## Get the course
 
@@ -25,14 +39,13 @@ git clone https://github.com/JeyaVardhan-L/creating-redis.git
 cd creating-redis
 ```
 
-The folders you will use:
-
-| Folder | What it holds |
+| Folder or file | What it is for |
 |---|---|
-| `workspace/` | Your server. It is almost empty |
-| `lessons/` | The text of these pages |
-| `tests/` | What the checker runs. Read them whenever a rule is unclear |
-| `reference/` | A finished server, for comparing or when you are stuck |
+| `workspace/` | Your server. This is where you write |
+| `check.py` | Tests your server and says what is wrong |
+| `talk.py` | Lets you type commands to a server |
+| `checkpoint.py` | Writes out the code of any chapter, to compare with yours |
+| `reference/` | A finished server with a few extras |
 
 ## Run the first check
 
@@ -43,59 +56,52 @@ python check.py 1
 It fails, because there is no server yet:
 
 ```
-FAIL  01 protocol
-...
 Nothing is listening on port 64421. The server printed:
 TODO: listen on 127.0.0.1:64421
 ```
 
-That is the starting point. When lesson 1 is done, you see this:
+That is your starting point. At the end of chapter 1 the same command says `All passed.`
 
-```
-pass  01 protocol
+## How a chapter works
 
-All passed.
-```
+Each chapter begins with something that goes wrong at Nightowl. Then come the idea, the figures and the steps.
 
-## How to work through a lesson
+1. Read until the first step, and play with the figures. They show things that are hard to say in words.
+2. Work through the steps in order. Every code block says where it goes.
+3. Try your server by hand under "See it work".
+4. Run the check. Fix the first failure, then run it again.
+5. Answer the question under "Say it out loud" before you read the answer.
 
-1. Read "The idea" and the worked example. Then close the page and explain the idea to yourself in a sentence or two.
-2. Read the table under "Build it". It is the full list of what the checker wants.
-3. Write the code. Try it before you read "Step by step", which gives much of the answer away.
-4. Run the checker. Fix the first failure, then run it again.
-5. Answer "Test yourself" before you open the answers.
-6. Commit your work: `git commit -am "Lesson 1"`.
+If you want more of a challenge, read only the text of a step, write the code yourself, and compare afterwards. The check does not care how you did it.
 
-Expect some lessons to take one evening and others several. Lessons 3, 10 and 12 are the largest.
+## What the labels on the code mean
 
-## Checker options
-
-| Command | What it does |
+| Label | What to do |
 |---|---|
-| `python check.py 4` | Checks lessons 1 to 4 |
-| `python check.py 4 --only` | Checks lesson 4 alone |
-| `python check.py 4 --all-failures` | Shows every failure, not only the first |
-| `python check.py --reference` | Checks the finished server |
-| `python check.py 1 --server "node workspace/main.js"` | Checks a server in another language |
+| New file | Create this file in `workspace/`. If it exists, replace all of it |
+| Add to the imports | Put these lines near the other imports at the top |
+| Add to the end | Put this at the end of the file |
+| Add to the class | Put these methods at the end of that class |
+| Add to the function | Put these lines at the end of that function, with the same indentation |
+| Replace | This takes the place of the function with the same name |
+| Try it | An experiment. It is not part of the server |
 
-The checker starts your program again for almost every test, always with a free port and an empty folder. It adds `--port` and `--dir` to your command.
+## When you are stuck
 
-## Talk to a server by hand
-
-Start the finished server:
-
-```
-python -m reference --port 6379
-```
-
-If you have `redis-cli`, run `redis-cli -p 6379` in a second terminal. If you do not, a few lines of Python will do:
+Write out the finished code of a chapter and compare it with yours:
 
 ```
-python -c "import socket; s = socket.create_connection(('127.0.0.1', 6379)); s.sendall(b'PING\r\n'); print(s.recv(100))"
+python checkpoint.py 4
 ```
 
-It prints `b'+PONG\r\n'`.
+This creates `checkpoints/04` and never touches your own files. The page [When something breaks](troubleshooting.md) explains the most common failures.
 
 ## Another language
 
-The lessons are written so that they apply to any language, and only the snippets are Python. Your program must accept `--port` and `--dir`, and later the other options, with the same names Redis uses. If it needs compiling, build it first and give the checker the finished program.
+The checker talks to your server over the network, so it does not matter what it is written in. Tell it how to start your program:
+
+```
+python check.py 1 --server "node workspace/main.js"
+```
+
+Your program has to accept `--port` and `--dir`, and later the other options, with the same names. The explanations apply to any language. Only the code is Python.

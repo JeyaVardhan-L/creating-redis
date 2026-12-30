@@ -153,7 +153,7 @@ class Server:
         self.watchers = {}        # key -> set of sessions
         self.waiters = {}         # key -> waiters, oldest first
         self.ready = deque()      # keys that changed and have waiters
-        self.dirty = 0            # counts changes to the data
+        self.dirty = False        # has the running command changed anything?
         self.rewrite = None       # what to log in place of the client's command
         self.transaction = None   # writes collected during EXEC
         self.loading = False
@@ -202,12 +202,13 @@ class Server:
 
     def _run(self, session, action, args):
         """Run an action, then log it if it changed anything."""
-        before, self.rewrite = self.dirty, None
+        self.dirty, self.rewrite = False, None
         try:
             reply = action()
         except ReplyError as error:
             reply = error
-        if self.dirty != before:
+        if self.dirty:
+            self.dirty = False    # EXEC must not log what its commands logged
             self.propagate(self.rewrite or args)
             session.write_offset = self.repl.offset
         return reply
@@ -235,7 +236,7 @@ class Server:
     # --- reacting to changes ----------------------------------------------
 
     def _key_changed(self, key):
-        self.dirty += 1
+        self.dirty = True
         self._notify(key)
 
     def _key_expired(self, key):

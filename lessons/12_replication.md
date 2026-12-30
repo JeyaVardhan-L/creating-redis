@@ -1,131 +1,403 @@
-# 12. Replication
+# 12. A second server
 
-Keep a second server up to date with the first. This needs lessons 8 and 11.
+Keep a copy on another machine that follows every change.
 
-## The idea
+A log protects against a crash, but the site is still down until somebody starts the machine again. And if the disk itself is broken, the log is gone too. Nightowl needs a second server that already has everything.
 
-You already have both parts. A snapshot copies the data at one moment. The stream of changes from lesson 10 carries it forward. Send a new replica the snapshot, then every write after it, and it stays the same as the master.
+The first server is the *master*: it takes the writes. The second is a *replica*: it copies them, and clients may read from it.
 
-No write may fall between the two. With one thread that is easy: take the snapshot and add the replica to your list in the same step.
+## Snapshot first, then every change
 
-## The conversation
+You already have both parts. The snapshot from chapter 11 gives the new replica everything up to this moment. After that, the replica gets every change, exactly as it goes into the log.
 
-Start a replica with `--replicaof "host port"`. It connects and speaks first:
+[Figure: How a replica joins](https://jeyavardhan-l.github.io/creating-redis/replication.html#handshake) Step through the conversation. The replica speaks first, and the last step never ends.
 
-| Replica sends | Master answers |
-|---|---|
-| `PING` | `+PONG` |
-| `REPLCONF listening-port 6380` | `+OK` |
-| `REPLCONF capa psync2` | `+OK` |
-| `PSYNC ? -1` | `+FULLRESYNC <id> <offset>`, then the snapshot |
+There is one danger. A write that happens after the picture is taken, and before the replica is on the list, would be lost. With one thread it is easy to avoid: do both in the same step, and nothing can come between.
 
-The id is 40 random characters chosen when the master starts. The snapshot is sent as `$<length>\r\n` and the bytes, with no `\r\n` after them. After that, writes arrive as ordinary commands on the same connection.
+The end of the snapshot and the first changes often arrive in the same read. So the replica uses one buffer for the whole conversation, just like in chapter 1.
 
-The end of the snapshot and the first writes often arrive in one packet. Use one buffer for the whole conversation.
+## How far behind is it?
 
-## Offsets
+Both sides count the bytes of the changes. The master counts what it has sent, the replica counts what it has done. The number is called the *offset*. If the two are equal, the copy is up to date.
 
-Both sides count the bytes of the write stream. The replica counts everything it has handled since the snapshot, including `PING`s. Comparing the counts shows how far behind it is.
+[Figure: Who has my write?](https://jeyavardhan-l.github.io/creating-redis/replication.html#offsets) Write something and watch the two replicas catch up. Then slow one down, and ask with WAIT how many have the last write.
 
-A replica does not answer the writes it receives. There is one exception: on `REPLCONF GETACK *` it sends `REPLCONF ACK <offset>`. The number leaves out that `GETACK` itself, whose bytes are counted afterwards.
+The master answers `OK` as soon as it has the write itself, without waiting for the replicas. That is fast, but if it dies in the next instant, the write may be lost. A client that cares can send `WAIT`, which asks "how many copies have this?" and waits a while for the answer.
 
-## Build it
+## Step 1: the master's side
 
-- `INFO replication` as lines of `name:value`: `role` (`master` or `slave`), `master_replid`, `master_repl_offset`, and on a replica `master_link_status` (`up` or `down`).
-- Send every write to every replica, in order, as logged in lesson 10.
-- On a replica, refuse writes from normal clients with an error starting `READONLY`.
-- `WAIT n ms`: wait until `n` replicas have this client's last write, or time runs out. Reply with how many have it.
-- Reconnect when the master goes away.
+```python new replication.py
+"""Copies on other machines."""
+import asyncio
 
-## Counting offsets
+import rdb
+from commands import MANY, check, command
+from resp import (NO_REPLY, OK, ReplyError, encode_command, take_command)
+from values import whole_number
+from waiting import Wait
 
-After a full sync at offset 0, the master sends three commands:
+ACKS = object()                     # WAIT waits for this "key"
+NOT_IN_MULTI = {"PSYNC", "REPLCONF"}
 
-```text
-bytes on the wire              size    replica's count after it
-REPLCONF GETACK *              37      37     answers ACK 0
-PING                           14      51
-SET k v                        27      78
-REPLCONF GETACK *              37      115    answers ACK 78
+
+@check
+def only_the_master_writes(server, session, name, command):
+    if command.writes and server.master:
+        return "READONLY You can't write against a read only replica."
+    if session.queue is not None and name in NOT_IN_MULTI:
+        return f"ERR {name} is not allowed inside a transaction"
+
+
+@command("REPLCONF", 2, MANY)
+def replconf(server, session, option, value, *more):
+    if option.upper() == b"ACK":
+        session.connection.acked = whole_number(value)
+        server.touched.append(ACKS)
+        return NO_REPLY
+    return OK
+
+
+@command("PSYNC", 2)
+def psync(server, session, known_id, known_offset):
+    if server.master:
+        raise ReplyError("ERR a replica cannot have replicas here")
+    # Picture and list in one step. No write can slip in between.
+    picture = rdb.dump(server.store)
+    head = (f"+FULLRESYNC {server.repl_id} {server.offset}\r\n"
+            f"${len(picture)}\r\n")
+    session.connection.transport.write(head.encode() + picture)
+    if session.connection not in server.replicas:
+        server.replicas.append(session.connection)
+    return NO_REPLY
+
+
+@command("WAIT", 2)
+def wait(server, session, wanted, milliseconds):
+    if server.master:
+        raise ReplyError("ERR WAIT cannot be used with replica instances.")
+    wanted, milliseconds = whole_number(wanted), whole_number(milliseconds)
+    if milliseconds < 0:
+        raise ReplyError("ERR timeout is negative")
+    target = server.last_write
+
+    def count():
+        return sum(replica.acked >= target for replica in server.replicas)
+
+    if count() >= wanted:
+        return count()
+    server.feed_replicas(encode_command([b"REPLCONF", b"GETACK", b"*"]))
+    return Wait([ACKS], lambda: count() if count() >= wanted else None,
+                milliseconds / 1000, count)
 ```
 
-The first answer is 0, because the request is counted only after it has been answered. The second is 78: everything before that request, including the first `GETACK`.
+`WAIT` uses the same `Wait` as `BLPOP`. The key it waits for is an object that no client can name, and each `ACK` from a replica touches it.
 
-You can check the sizes yourself:
+The picture is sent with its length in front, like a value, but without `\r\n` at the end. That is a quirk of the format.
 
-```python
-def pack(*args):
-    return b"*%d\r\n" % len(args) + b"".join(b"$%d\r\n%s\r\n" % (len(a), a) for a in args)
+In the server, `propagate` gets one more listener:
 
-assert len(pack(b"REPLCONF", b"GETACK", b"*")) == 37
-assert len(pack(b"PING")) == 14
-assert len(pack(b"SET", b"k", b"v")) == 27
+```python extend server.py Server.__init__
+        self.master = None          # (host, port), if this is a replica
+        if options.replicaof:
+            host, port = options.replicaof.split()
+            self.master = host, int(port)
+            self.store.keep_expired = True
+        self.repl_id = secrets.token_hex(20)
+        self.offset = 0             # bytes of changes sent, or done
+        self.last_write = 0         # the offset after the last write
+        self.replicas = []
+        self.link_up = False
 ```
 
-Do not add up sizes after decoding a command. Use the number of bytes your parser consumed. It is always right, and you already have it.
-
-## Step by step
-
-**The replica is a small state machine.** All its input goes into one buffer. What it does with that depends on the phase.
-
-```text
-greeting    read a line, send the next greeting    until +FULLRESYNC
-snapshot    wait for $<length> and that many bytes, then load them
-following   read a command, run it without replying, add its size to the offset
+```python extend server.py Server.propagate
+        if self.master is None:
+            self.feed_replicas(data)
+            self.last_write = self.offset
 ```
 
-**Send one greeting at a time.** Wait for each answer before you send the next.
-
-**The master joins the replica to its list in the same step as the snapshot.** No event loop turn may come between these lines:
-
-```python no-run
-snapshot = dump(keys)                       # may drop expired keys, so do it first
-header = f"+FULLRESYNC {my_id} {offset}\r\n${len(snapshot)}\r\n"
-connection.write(header.encode() + snapshot)
-replicas.append(connection)
+```python inside server.py Server
+    def feed_replicas(self, data):
+        self.offset += len(data)
+        for connection in self.replicas:
+            connection.transport.write(data)
 ```
 
-**Run the master's commands through your normal dispatch,** with a session marked as internal. That session may write, although the server is read-only for everyone else. Throw the replies away, except for `GETACK`.
+```python extend server.py Server.forget
+        if connection in self.replicas:
+            self.replicas.remove(connection)
+```
 
-**Reconnect in a loop.** When the connection closes, wait a second and begin again with the greeting. Clear the old data just before you load the new snapshot, not when the link breaks. Until then, old answers are better than none.
+```python extend server.py Connection.__init__
+        self.acked = 0              # how far this replica has come
+```
 
-## WAIT
+```python imports server.py
+import secrets
+import replication
+```
 
-Note the offset after each client's latest write. `WAIT` counts the replicas whose last `ACK` reached it. If there are too few, send `GETACK` to all, and block as in lesson 3, checking again on each `ACK`. A client that has written nothing is satisfied by any replica.
+## Step 2: the replica's side
 
-A good answer does not make the write permanent. The master may already have replied `OK` to a write, and then die before sending it on. Copies like this are called asynchronous: fast, with a small window for loss.
+The replica goes through three phases. In each one, the buffer means something else:
 
-## Expiry on a replica
+1. **Greeting.** Send a line, read the answer, send the next line.
+2. **Picture.** Wait until all the announced bytes are there, then load them.
+3. **Following.** Take a command, run it, and send no reply.
 
-Two clocks never agree exactly, so the master decides. It sends `DEL` when a key expires. The replica hides an expired key from its readers but does not delete it on its own.
+Each phase is a function that returns `False` when it needs more bytes.
 
-## Check
+```python add replication.py
+class MasterLink(asyncio.Protocol):
+    """The replica's end of the connection."""
 
-The tests play each side of the conversation by hand, then run a real pair.
+    def __init__(self, server, session):
+        self.server, self.session = server, session
+        self.buffer = bytearray()
+        self.closed = asyncio.get_running_loop().create_future()
+        self.greetings = [
+            [b"PING"],
+            [b"REPLCONF", b"listening-port", server.options.port],
+            [b"REPLCONF", b"capa", b"psync2"],
+            [b"PSYNC", b"?", b"-1"],
+        ]
+        self.phase = self.greet
+
+    def connection_made(self, transport):
+        self.transport = transport
+        self.say_next()
+
+    def say_next(self):
+        self.transport.write(encode_command(self.greetings.pop(0)))
+
+    def data_received(self, data):
+        self.buffer += data
+        try:
+            while self.phase():
+                pass
+        except Exception as error:
+            print(f"Lost the master: {error}", flush=True)
+            self.transport.close()
+
+    def connection_lost(self, error):
+        self.server.link_up = False
+        if not self.closed.done():
+            self.closed.set_result(None)
+
+    def greet(self):
+        end = self.buffer.find(b"\r\n")
+        if end < 0:
+            return False
+        line = self.buffer[:end].decode()
+        del self.buffer[:end + 2]
+        if line.startswith("-"):
+            raise ConnectionError(line)
+        if self.greetings:
+            self.say_next()
+        else:                       # +FULLRESYNC <id> <offset>
+            _, self.server.repl_id, offset = line.split()
+            self.server.offset = int(offset)
+            self.phase = self.receive_picture
+        return True
+
+    def receive_picture(self):
+        end = self.buffer.find(b"\r\n")
+        if end < 0:
+            return False
+        size = int(self.buffer[1:end])
+        if len(self.buffer) < end + 2 + size:
+            return False
+        picture = bytes(self.buffer[end + 2:end + 2 + size])
+        del self.buffer[:end + 2 + size]
+        server = self.server
+        server.loading = server.store.ignore_deadlines = True
+        server.store.clear()
+        rdb.load(picture, server, self.session)
+        server.loading = server.store.ignore_deadlines = False
+        server.link_up = True
+        self.phase = self.follow_changes
+        return True
+
+    def follow_changes(self):
+        found = take_command(self.buffer)
+        if found is None:
+            return False
+        words, size = found
+        del self.buffer[:size]
+        server = self.server
+        if words[0].upper() == b"REPLCONF":     # "how far are you?"
+            self.transport.write(
+                encode_command([b"REPLCONF", b"ACK", server.offset]))
+        else:
+            server.store.ignore_deadlines = True
+            server.dispatch(self.session, words)
+            server.store.ignore_deadlines = False
+        server.offset += size
+        return True
+
+
+async def follow(server, new_session):
+    """Connect, copy, follow. When the link breaks, start again."""
+    loop = asyncio.get_running_loop()
+    while True:
+        try:
+            _, link = await loop.create_connection(
+                lambda: MasterLink(server, new_session()), *server.master)
+            await link.closed
+        except OSError:
+            pass
+        await asyncio.sleep(1)
+```
+
+The offset goes up by `size`, the number of bytes the parser really used. Never work it out again from the words.
+
+> **Trap.** The answer to `GETACK` leaves out the bytes of that `GETACK` itself. Add them after you have answered.
+
+When the link breaks, the replica keeps its old data until the new picture is there. Old answers are better than none.
+
+## Step 3: only one clock decides
+
+Two computers never agree exactly on the time. If each removed expired keys by itself, they would drift apart. So the master decides, and its `DEL` arrives like any other change. Until then the replica hides an expired key from its readers but keeps it.
+
+```python extend store.py Store.__init__
+        self.keep_expired = False   # True on a replica
+```
+
+```python replace store.py Store.get
+    def get(self, key, kind=None):
+        """The value, or None. Checks the deadline on the way."""
+        if self.is_expired(key):
+            if self.keep_expired:
+                return None
+            self.drop(key)
+            self.on_expire(key)
+        value = self.data.get(key)
+        if value is not None and kind and not isinstance(value, kind):
+            raise ReplyError(WRONGTYPE)
+        return value
+```
+
+```python replace server.py Server.housekeeping
+    async def housekeeping(self):
+        while True:
+            await asyncio.sleep(0.1)
+            if self.master is None:
+                self.store.sweep()
+            if self.log:
+                self.log.tick()
+```
+
+## Step 4: start following, and tell others about it
+
+```python replace server.py Server.serve
+    async def serve(self):
+        self.load()
+        loop = asyncio.get_running_loop()
+        listener = await loop.create_server(
+            lambda: Connection(self), "127.0.0.1", self.options.port)
+        print(f"Ready on port {self.options.port}", flush=True)
+        self.tasks = [asyncio.create_task(self.housekeeping())]
+        if self.master:
+            self.tasks.append(asyncio.create_task(
+                replication.follow(self, Session)))
+        await listener.serve_forever()
+```
+
+`INFO replication` is how people and tools look at the state of a server:
+
+```python add replication.py
+@command("INFO", 0, MANY)
+def info(server, session, *sections):
+    lines = ["# Replication",
+             "role:" + ("slave" if server.master else "master")]
+    if server.master:
+        lines.append(f"master_host:{server.master[0]}")
+        lines.append(f"master_port:{server.master[1]}")
+        lines.append("master_link_status:"
+                     + ("up" if server.link_up else "down"))
+    else:
+        lines.append(f"connected_slaves:{len(server.replicas)}")
+    lines.append(f"master_replid:{server.repl_id}")
+    lines.append(f"master_repl_offset:{server.offset}")
+    return "\r\n".join(lines) + "\r\n"
+```
+
+```python extend main.py add_options
+    parser.add_argument("--replicaof", metavar='"HOST PORT"')
+```
+
+One combination is left out. A replica with its own append-only file would have to start that file again after each picture. Refuse it, so that nobody relies on it:
+
+```python replace server.py Server.load
+    def load(self):
+        """Fill the store from disk."""
+        if self.master and self.options.appendonly == "yes":
+            raise SystemExit("A replica cannot keep its own log here.")
+        self.loading = self.store.ignore_deadlines = True
+        snapshot = rdb.path_of(self.options)
+        if self.options.appendonly == "yes":
+            log = AppendLog(self.options)
+            log.open(self, Session())
+            self.log = log
+        elif snapshot.exists():
+            rdb.load(snapshot.read_bytes(), self, Session())
+        self.loading = self.store.ignore_deadlines = False
+```
+
+## See it work
+
+Start two servers in two terminals. The second one follows the first:
+
+```
+python workspace/main.py --port 6379
+```
+
+```
+python workspace/main.py --port 6380 --replicaof "127.0.0.1 6379"
+```
+
+Write to the first and read from the second:
+
+```
+python talk.py
+6379> SET stock 12
+OK
+6379> WAIT 1 1000
+(number) 1
+```
+
+```
+python talk.py --port 6380
+6380> GET stock
+"12"
+6380> SET stock 0
+(error) READONLY You can't write against a read only replica.
+```
 
 ```
 python check.py 12
 ```
 
+The checker plays each side of the conversation by hand, and then runs a real pair.
+
+## Say it out loud
+
+**In:** The master replied OK and then died. Can the write be lost, although there is a replica?
+
+**Out:** Yes. The master does not wait for its replicas before it replies. If it dies before the change has been sent, the replica never sees it. `WAIT` makes the gap smaller, because the client learns how many replicas have the write. It does not undo the write if the answer is zero.
+
 ## Test yourself
-
-<details><summary>Why does the snapshot not end with \r\n like other values?</summary>
-
-It is a file sent over the connection, and the format simply differs here. If you read two extra bytes, you lose the start of the first command after it.
-</details>
 
 <details><summary>WAIT 1 1000 returned 0. Was the write undone?</summary>
 
-No. The master keeps it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time. The client decides what to do about that.
+No. The master has it, and it will still go to the replicas. The answer only says that no replica had confirmed it in time.
 </details>
 
-<details><summary>Why does the replica not expire keys on its own?</summary>
+<details><summary>In real Redis, whose writes does WAIT look at?</summary>
 
-If its clock is fast, it would drop a key that the master still has. If the master then runs `INCR` on that key, the two would hold different numbers. With one side deciding, both see the same changes in the same order.
+Only those of the client that sent it. Yours waits for the last write of anybody. That is a little stricter and much simpler.
 </details>
 
-## Go further
+<details><summary>The network breaks for a second. What does the replica do?</summary>
 
-Now each lost connection costs a full snapshot. Keep the last megabyte of the write stream on the master. A replica that returns can then ask to go on from its offset, and gets `+CONTINUE` if the bytes are still there. How does the master know that the replica was following the same history?
-
-Reference: [replication.py](../reference/replication.py) for the replica, [replicas.py](../reference/commands/replicas.py) for the master. Manual: [Replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/).
+It connects again and gets a whole new picture. Real Redis keeps the last part of the changes in memory, so a replica that returns quickly can go on from its offset. Adding that is a good exercise.
+</details>

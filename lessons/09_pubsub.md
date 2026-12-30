@@ -1,113 +1,196 @@
-# 9. Pub/sub
+# 9. Everyone who is listening
 
-Send a message to everyone who is listening right now.
+Send a message to all clients that want it, right now.
 
-## The idea
+On the page of a popular show, Nightowl displays "12 seats left", and the number should change while people look at it. Asking the server every second would be wasteful. It is better if the server speaks up by itself when something happens.
 
-Until now each reply answered a command. A subscriber gets data it did not just ask for. The server holds a table from channel name to connections, and publishing means writing to each of them.
+So far, every reply answered a question. Now a client says once "I want to hear about `seats`", and after that messages simply arrive. The name it listens to is a *channel*. Listening is *subscribing*, and sending is *publishing*.
 
-Nothing is stored. If nobody is listening, the message is gone. When messages must not be lost, use a stream.
+## A radio station, not a mailbox
 
-## Build it
+[Figure: Publish and subscribe](https://jeyavardhan-l.github.io/creating-redis/pubsub.html#broadcast) Click the listeners to let them join or leave, then publish. The reply to PUBLISH says how many got the message.
 
-| Command | Reply |
-|---|---|
-| `SUBSCRIBE a b` | One reply per channel: `["subscribe", "a", 1]`, `["subscribe", "b", 2]` |
-| `UNSUBSCRIBE a` | `["unsubscribe", "a", channels left]` |
-| `UNSUBSCRIBE` | The same for every channel the client has |
-| `PUBLISH a text` | How many clients received it |
+Think of a radio. Whoever is tuned in hears the song. Whoever switches on later has missed it. The server keeps nothing: if nobody listens, the message is gone. When messages must not be lost, use the stream from chapter 7.
 
-Each subscriber to `a` gets `["message", "a", "text"]`.
+## Step 1: a place for more checks
 
-`SUBSCRIBE a b` sends two separate replies, not one array of two. The number is how many channels this client now has, so subscribing twice to the same one does not raise it.
+A client that listens is in a special state. In the version of RESP you built, a message that was pushed and a reply to a command look the same. If a listening client sent `GET`, it could not tell the answer from a message. So a listening client may only use a few commands.
 
-## Step by step
+That is a new kind of refusal, and chapters 12 and 13 each bring another. Instead of making `refuse` longer every time, give it a list of checks.
 
-**Keep two views again.** From channel to connections, for publishing. From connection to channels, for counting and for cleaning up.
+```python add commands.py
+CHECKS = []                         # each one returns a problem or None
 
-```python
-class Channels:
-    def __init__(self):
-        self.members = {}         # channel -> connections
-        self.joined = {}          # connection -> channels
 
-    def subscribe(self, client, channel):
-        self.members.setdefault(channel, set()).add(client)
-        self.joined.setdefault(client, set()).add(channel)
-        return len(self.joined[client])
-
-    def unsubscribe(self, client, channel):
-        mine = self.joined.get(client, set())
-        mine.discard(channel)
-        members = self.members.get(channel, set())
-        members.discard(client)
-        if not members:
-            self.members.pop(channel, None)
-        return len(mine)
-
-    def leave(self, client):
-        for channel in list(self.joined.pop(client, ())):
-            self.unsubscribe(client, channel)
-
-table = Channels()
-assert table.subscribe("A", "news") == 1
-assert table.subscribe("A", "sport") == 2
-assert table.subscribe("A", "news") == 2      # already there
-table.subscribe("B", "news")
-table.leave("A")
-assert table.members == {"news": {"B"}}
+def check(function):
+    """Use as @check above a function that may refuse a command."""
+    CHECKS.append(function)
+    return function
 ```
 
-**Allow several replies.** `SUBSCRIBE a b` sends these bytes, as two arrays one after the other:
-
-```text
-*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n
-*3\r\n$9\r\nsubscribe\r\n$1\r\nb\r\n:2\r\n
+```python replace server.py Server.refuse
+    def refuse(self, session, name, command, count):
+        """A reason to say no, or None."""
+        if command is None:
+            return f"ERR unknown command '{name[:64]}'"
+        if not command.least <= count <= command.most:
+            return ("ERR wrong number of arguments "
+                    f"for '{name.lower()}' command")
+        if session.connection is None:
+            return None             # the server is talking to itself
+        for check in CHECKS:
+            problem = check(self, session, name, command)
+            if problem:
+                return problem
+        return None
 ```
 
-If your commands return one value each, add a type that means "encode each of these on its own".
+```python imports server.py
+from commands import CHECKS
+```
 
-**Encode a message once.** For 1,000 subscribers, build the bytes a single time and write the same bytes to every connection.
+A session without a connection does not exist yet. It appears in chapter 10, when the server runs commands from a file.
 
-**Check the mode in dispatch.** It belongs next to the check for queued commands, and later the one for passwords.
+## Step 2: who listens to what
 
-## Subscribed mode
+As with sorted sets, keep two views. From channel to listeners, for publishing. From client to channels, for counting and cleaning up.
 
-In RESP2 a pushed message and a reply look alike. To avoid confusion, a client with at least one channel may only use `SUBSCRIBE`, `UNSUBSCRIBE`, `PING` and `QUIT` (and in full Redis a few relatives). Anything else gets an error starting `ERR Can't execute`. `PING` answers as `["pong", ""]` here, so that it looks like the other pushed arrays.
+```python extend server.py Server.__init__
+        self.channels = {}          # channel -> connections
+```
 
-The client returns to normal when its last channel goes.
+```python extend server.py Session.__init__
+        self.channels = set()       # what this client listens to
+```
 
-## Where people trip
+```python new pubsub.py
+"""Messages for everyone who is listening right now."""
+from commands import MANY, check, command
+from resp import NO_REPLY
 
-- Leaving closed connections in the table. Remove a client from all its channels when it disconnects.
-- Changing the table while looping over it. Copy the list first.
-- Slow readers. If one subscriber stops reading, its unsent messages pile up in your memory. Redis disconnects a subscriber whose backlog grows too large. The finished server does not, which is a real weakness.
+WHILE_LISTENING = {"SUBSCRIBE", "UNSUBSCRIBE", "PING", "QUIT"}
 
-## Check
+
+@check
+def only_listening(server, session, name, command):
+    if session.channels and name not in WHILE_LISTENING:
+        return (f"ERR Can't execute '{name.lower()}': only (P)SUBSCRIBE / "
+                "(P)UNSUBSCRIBE / PING / QUIT are allowed in this context")
+    if session.queue is not None and name in ("SUBSCRIBE", "UNSUBSCRIBE"):
+        return f"ERR {name} is not allowed inside a transaction"
+
+
+@command("SUBSCRIBE", 1, MANY)
+def subscribe(server, session, *names):
+    for name in names:
+        server.channels.setdefault(name, set()).add(session.connection)
+        session.channels.add(name)
+        session.connection.send([b"subscribe", name, len(session.channels)])
+    return NO_REPLY
+
+
+def leave(server, connection, name):
+    connection.session.channels.discard(name)
+    listeners = server.channels.get(name, set())
+    listeners.discard(connection)
+    if not listeners:
+        server.channels.pop(name, None)
+
+
+@command("UNSUBSCRIBE", 0, MANY)
+def unsubscribe(server, session, *names):
+    for name in names or sorted(session.channels) or [None]:
+        leave(server, session.connection, name)
+        session.connection.send(
+            [b"unsubscribe", name, len(session.channels)])
+    return NO_REPLY
+```
+
+`SUBSCRIBE a b` sends two replies, one for each channel. That is why the function sends them itself and returns `NO_REPLY`. The number in each reply says how many channels this client now has.
+
+## Step 3: publish
+
+```python add pubsub.py
+@command("PUBLISH", 2)
+def publish(server, session, name, text):
+    listeners = list(server.channels.get(name, ()))
+    for connection in listeners:
+        connection.send([b"message", name, text])
+    return len(listeners)
+```
+
+`list(...)` makes a copy first. If a client leaves while you go through the set, Python would complain that the set has changed.
+
+`PING` has a special answer for listeners, in the shape of the other messages:
+
+```python replace basic.py ping
+@command("PING", 0, 1)
+def ping(server, session, text=None):
+    if session.channels:
+        return [b"pong", text or b""]
+    return Status("PONG") if text is None else text
+```
+
+## Step 4: clients that leave
+
+A closed connection must not stay in the table. `forget` from chapter 8 is the right place.
+
+```python extend server.py Server.forget
+        for name in list(connection.session.channels):
+            pubsub.leave(self, connection, name)
+```
+
+```python imports server.py
+import pubsub
+```
+
+This time the import goes into `server.py`, because the server uses it. That also puts the commands in the table.
+
+> **Trap.** A listener that stops reading is dangerous. Its messages pile up in *your* memory. Redis disconnects a listener when too much is waiting for it. Your server does not, and adding a limit is a good exercise.
+
+## See it work
+
+```
+python talk.py
+6379> SUBSCRIBE seats
+1) "subscribe"
+2) "seats"
+3) (number) 1
+```
+
+From a second terminal:
+
+```
+python talk.py
+6379> PUBLISH seats "12 left"
+(number) 1
+```
+
+The message appears in the first terminal at once.
 
 ```
 python check.py 9
 ```
 
+## Say it out loud
+
+**In:** What is the difference between pub/sub and a stream?
+
+**Out:** Pub/sub delivers to whoever is connected at that moment and stores nothing. It suits things that only matter now, such as a live counter. A stream keeps its entries, so a reader that was away can catch up. If losing a message would be a problem, use the stream.
+
 ## Test yourself
 
 <details><summary>PUBLISH returned 0. Is that an error?</summary>
 
-No. It means that nobody was listening, and the message is gone.
+No. Nobody was listening, and the message is gone.
 </details>
 
-<details><summary>Does PUBLISH 3 mean that three clients have read the message?</summary>
+<details><summary>PUBLISH returned 3. Have three clients read the message?</summary>
 
-It means that the server wrote it to three connections. A client may still be busy, or lose its connection before it reads the message.
+The server has written it to three connections. A client may still be busy, or lose its connection before it reads.
 </details>
 
-<details><summary>Where does pub/sub fit well?</summary>
+<details><summary>Why keep the channels of each client, when the server's table has everything?</summary>
 
-Where only the present matters: a live score, "someone is typing", or telling other servers to drop a cached value. For anything you would want to read later, use a stream.
+When a client leaves, you would have to look through every channel to find it. With its own set you know where to go.
 </details>
-
-## Go further
-
-Add `PSUBSCRIBE`, which takes patterns such as `news.*`. A client may match by name and by pattern at once, and then it gets the message twice. After that, add a limit for slow readers.
-
-Reference: [pubsub.py](../reference/commands/pubsub.py). Manual: [Pub/sub](https://redis.io/docs/latest/develop/pubsub/).

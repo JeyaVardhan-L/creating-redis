@@ -1,146 +1,239 @@
-# 8. Transactions
+# 8. The last ticket
 
-Run several commands as one step, and notice when somebody else got there first.
+Run several commands as one step, and notice when somebody was faster.
 
-## The idea
+One ticket is left for tonight. Ana and Bo press "Buy" in the same second. Both web servers read "1 left", both sell it, and two people stand in front of one seat.
 
-After `MULTI`, the server stops running a client's commands and puts them in a list. `EXEC` runs the list from start to end. With a single thread, "nobody can come in between" takes no work: run them all before going back to the event loop.
+Each command is safe by itself. The trouble starts between the commands, where another client can get in. You need two tools for this: a way to run several commands without a gap, and a way to notice that the world has changed since you looked.
 
-The list belongs to the connection. Two clients can be queueing at the same time.
+## Tool one: a queue of commands
 
-## Build it
+After `MULTI` the server stops running this client's commands and writes them on a list. `EXEC` runs the whole list without a pause. With one thread this is easy: just do not go back to the event loop until you are done.
 
-| Command | Reply |
-|---|---|
-| `MULTI` | `OK` |
-| Any command after that | `QUEUED` |
-| `EXEC` | An array with each command's reply |
-| `DISCARD` | `OK`, and the list is thrown away |
-| `WATCH key...` | `OK` |
-| `UNWATCH` | `OK` |
+But there is a catch. While commands are being queued, the client gets no results. It cannot read the number of tickets, think about it and then decide, all inside one transaction.
 
-`EXEC` or `DISCARD` without `MULTI`, `MULTI` inside `MULTI`, and `WATCH` after `MULTI` are errors.
+## Tool two: watch what you read
 
-## Two kinds of failure
+So the client reads first and says "tell me if this changes". That is `WATCH`. If anybody touches the key before `EXEC`, then `EXEC` does nothing and says so. The client starts over with fresh data.
 
-A command that could never run, because its name or argument count is wrong, fails while queueing. Send the error at once and remember it. `EXEC` then refuses everything with an error starting `EXECABORT`.
+[Figure: Two buyers, one ticket](https://jeyavardhan-l.github.io/creating-redis/transactions.html#watch) Step through the sale without WATCH first and look at the stock at the end. Then turn WATCH on and do it again.
 
-A command that fails while running, such as `INCR` on a word, puts its error in the results. The others still run and stay done. There is no rollback, which surprises people who know SQL.
+Nobody had to wait for anybody. This is called *optimistic locking*: go ahead, and check at the end whether you were disturbed. It is quick when conflicts are rare, and with a lock everybody would pay every time.
 
-A blocking command inside a transaction does not wait. It answers as if its time had run out.
+## Step 1: what a client remembers
 
-## WATCH
+The queue belongs to the client, so two clients can be queueing at once. Add these lines to the session:
 
-Queued commands do not give you their results until the end, so you cannot read a value, decide, and write inside one transaction. The answer is to read first and check later:
-
-```
-WATCH stock
-GET stock          the client sees 3 and decides
-MULTI
-SET stock 2
-EXEC               null array if stock changed after WATCH
+```python extend server.py Session.__init__
+        self.queue = None           # a list between MULTI and EXEC
+        self.broken = False         # a command could not be queued
+        self.watched = set()        # keys this client has its eye on
+        self.stale = False          # one of them has changed
 ```
 
-On a null array, the client starts again. This is called optimistic locking: nobody waits, and the rare loser retries.
+> **Trap.** `None` and an empty list are two different states here. Right after `MULTI` the queue is empty and the transaction is open. So test `queue is not None`, and never just `if queue`.
 
-Keep a table from key to the clients watching it. Whenever a key changes, mark those clients. `EXEC` looks at the mark. Changes include deleting, creating, expiring, and writing the same value again.
+## Step 2: queue instead of run
 
-`EXEC`, `DISCARD`, `UNWATCH` and disconnecting all clear a client's watches, even when `EXEC` fails.
+In `dispatch`, after the command has been checked, one question comes first: is a transaction open? The five commands that control transactions run at once all the same.
 
-### Two clients, one item left
-
-```text
-client A                    client B                   stock
-WATCH stock                                            1
-GET stock        -> 1                                  1
-                            WATCH stock                1
-                            GET stock        -> 1      1
-MULTI                                                  1
-DECR stock       -> QUEUED                             1
-EXEC             -> [0]                                0     B is marked
-                            MULTI                      0
-                            DECR stock       -> QUEUED 0
-                            EXEC             -> null   0     nothing ran
+```python add server.py
+NEVER_QUEUED = {"MULTI", "EXEC", "DISCARD", "WATCH", "QUIT"}
 ```
 
-B learns that the world has changed, reads again, sees 0 and tells its user that the item is sold out. Without `WATCH`, the stock would now be -1.
-
-## Step by step
-
-**Give each connection four fields.** The queue is `None` when no transaction is open, and an empty list right after `MULTI`. Those are two different states, so do not test it with `if queue:`.
-
-```python
-class Session:
-    def __init__(self):
-        self.queue = None         # None: no transaction is open
-        self.broken = False       # a command could not be queued
-        self.watched = set()
-        self.stale = False        # a watched key has changed
+```python replace server.py Server.dispatch
+    def dispatch(self, session, words):
+        """Find the command, check it, then run it or queue it."""
+        name = words[0].decode("latin-1").upper()
+        command = COMMANDS.get(name)
+        problem = self.refuse(session, name, command, len(words) - 1)
+        if problem:
+            session.broken = session.queue is not None
+            return ReplyError(problem)
+        if session.queue is not None and name not in NEVER_QUEUED:
+            session.queue.append((command, words))
+            return Status("QUEUED")
+        reply = self.call(session, command, words)
+        self.serve_waiting()
+        return reply
 ```
 
-**Decide in one place whether to queue.** In your dispatch function, after the name and argument count have been checked:
+```python replace server.py Server.call
+    def call(self, session, command, words):
+        try:
+            return command.function(self, session, *words[1:])
+        except ReplyError as error:
+            return error
 
-```python no-run
-if session.queue is not None and name not in ("MULTI", "EXEC", "DISCARD", "WATCH"):
-    session.queue.append((command, args))
-    return Status("QUEUED")
+    def run_queue(self, session, queue):
+        """No other client can get in: this never goes back to the loop."""
+        replies = []
+        for command, words in queue:
+            reply = self.call(session, command, words)
+            if isinstance(reply, Wait):     # nothing may wait in here
+                reply = reply.give_up()
+            replies.append(reply)
+        return replies
 ```
 
-If one of the earlier checks fails while a queue is open, set `session.broken`.
+```python imports server.py
+from resp import Status
+```
 
-**Write EXEC in this order.** First copy what you need, then clean up, then decide. That way no path can forget to clean up.
+There are two kinds of failure, and they are treated differently:
 
-```python
-def finish(session, run):
+- **While queueing.** A misspelled command can never run. The client hears about it at once, `broken` is set, and `EXEC` will refuse the whole list.
+- **While running.** `INCR` on a word fails when its turn comes. Its error goes into the results, and the other commands still run. Nothing is undone, which surprises people who know databases.
+
+## Step 3: the five commands
+
+`EXEC` first copies what it needs, then cleans up, and only then decides. That way no path can forget to clean up.
+
+```python new transactions.py
+"""MULTI, EXEC and WATCH."""
+from commands import MANY, command
+from resp import NULL_ARRAY, OK, ReplyError
+
+
+@command("MULTI", 0)
+def multi(server, session):
+    if session.queue is not None:
+        raise ReplyError("ERR MULTI calls can not be nested")
+    session.queue, session.broken = [], False
+    return OK
+
+
+@command("EXEC", 0)
+def exec_(server, session):
+    if session.queue is None:
+        raise ReplyError("ERR EXEC without MULTI")
+    for key in list(session.watched):
+        server.store.get(key)       # an expired key counts as changed
     queue, broken, stale = session.queue, session.broken, session.stale
-    session.queue, session.broken, session.stale = None, False, False
-    session.watched.clear()       # also remove the session from the watch table
+    session.queue = None
+    server.unwatch(session)
     if broken:
-        return "EXECABORT"
+        raise ReplyError("EXECABORT Transaction discarded because of "
+                         "previous errors.")
     if stale:
-        return None               # sent as a null array
-    return [run(command) for command in queue]
+        return NULL_ARRAY
+    return server.run_queue(session, queue)
 
-session = Session()
-session.queue = [1, 2]
-assert finish(session, lambda n: n * 10) == [10, 20]
-session.queue, session.stale = [1], True
-assert finish(session, lambda n: n * 10) is None
-session.queue = [1]
-assert finish(session, lambda n: n * 10) == [10]
+
+@command("DISCARD", 0)
+def discard(server, session):
+    if session.queue is None:
+        raise ReplyError("ERR DISCARD without MULTI")
+    session.queue = None
+    server.unwatch(session)
+    return OK
+
+
+@command("WATCH", 1, MANY)
+def watch(server, session, *keys):
+    if session.queue is not None:
+        raise ReplyError("ERR WATCH inside MULTI is not allowed")
+    for key in keys:
+        server.store.get(key)       # clear out a dead value first
+        server.watchers.setdefault(key, set()).add(session)
+        session.watched.add(key)
+    return OK
+
+
+@command("UNWATCH", 0)
+def unwatch(server, session):
+    server.unwatch(session)
+    return OK
 ```
 
-**Mark watchers when a key changes.** Look the key up in the watch table and set `stale` on each session there. Do it for the client's own writes too: a client that watches a key and changes it itself before `MULTI` also gets the null array.
+## Step 4: mark the watchers
 
-## One place for changes
+The server keeps a table from key to the clients watching it. The two doorbells from chapter 2 mark them. An expired key counts as a change too.
 
-Marking watchers is the second thing that must happen on every change, after waking blocked clients. The log and the replicas will be next. Send all changes through one function now, and those lessons become short.
+```python extend server.py Server.__init__
+        self.watchers = {}          # key -> sessions watching it
+```
 
-## Check
+```python extend server.py Server.key_changed
+        self.mark_watchers(key)
+```
+
+```python extend server.py Server.key_expired
+        self.mark_watchers(key)
+```
+
+```python inside server.py Server
+    def mark_watchers(self, key):
+        for session in self.watchers.get(key, ()):
+            session.stale = True
+
+    def unwatch(self, session):
+        for key in session.watched:
+            self.watchers[key].discard(session)
+            if not self.watchers[key]:
+                del self.watchers[key]
+        session.watched.clear()
+        session.stale = False
+
+    def forget(self, connection):
+        """A client has left. Clean up everything it had."""
+        self.unwatch(connection.session)
+```
+
+```python extend server.py Connection.connection_lost
+        self.server.forget(self)
+```
+
+```python imports main.py
+import transactions
+```
+
+## See it work
+
+```
+python talk.py
+6379> SET stock 1
+OK
+6379> WATCH stock
+OK
+6379> MULTI
+OK
+6379> DECR stock
+QUEUED
+```
+
+Before you go on, change the stock from a second terminal with `SET stock 0`. Then come back:
+
+```
+6379> EXEC
+(nothing)
+```
+
+Nothing ran. The stock is still 0, and not -1.
 
 ```
 python check.py 8
 ```
 
+## Say it out loud
+
+**In:** Does a Redis transaction roll back when a command fails?
+
+**Out:** No. If a command is malformed, the whole transaction is refused before it starts. If a command fails while running, its error is one of the results and the others stay done. What `MULTI` and `EXEC` promise is that nobody else's commands run in between. `WATCH` adds that nothing runs at all if a key you read has changed.
+
 ## Test yourself
 
-<details><summary>Why does an error while running not undo the commands before it?</summary>
-
-Undoing would mean remembering the old state of everything the transaction touched. Such errors come from mistakes in the client's code, like using a list command on a string, and Redis chose to stay simple and fast.
-</details>
-
-<details><summary>EXEC returned a null array. Which of the commands ran?</summary>
-
-None. The check comes before the first one.
-</details>
-
-<details><summary>Is the client told at once when a watched key changes?</summary>
+<details><summary>Is a client told at once when a watched key changes?</summary>
 
 No. It finds out at `EXEC`. Until then it may go on queueing commands that will never run.
 </details>
 
-## Go further
+<details><summary>Somebody writes the same value again. Does that count as a change?</summary>
 
-Write a client that moves money between two accounts with `WATCH`. Run 20 copies at once and check that the total never changes. Count the retries.
+Yes. The server does not compare values. It only knows that the key was written.
+</details>
 
-Reference: [transactions.py](../reference/commands/transactions.py), and `run_transaction` in [server.py](../reference/server.py). Manual: [Transactions](https://redis.io/docs/latest/develop/using-commands/transactions/).
+<details><summary>Why may a blocking command not wait inside a transaction?</summary>
+
+Nobody else can run while the queue is running, so nobody could ever push the item it is waiting for. It answers as if its time had run out.
+</details>

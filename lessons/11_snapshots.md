@@ -1,64 +1,54 @@
-# 11. Snapshots
+# 11. A photograph of everything
 
-Save the whole dataset in one compact file and load it again.
+Save the whole dataset in one compact file, and read it back.
 
-## The idea
+The log from chapter 10 is a diary. To know what the stock is, you have to read it from the first page. A *snapshot* is a photograph: it shows how things are now and says nothing about how they got there. It is smaller and loads faster, but what happens after the picture is not on it.
 
-A snapshot stores the data itself, not its history. It is smaller than a log and faster to load, but you lose what changed after it was taken. Redis's format is called RDB, and replication uses it too.
+Redis calls its format RDB. You will need it again in the next chapter, where a second server gets its first copy of the data this way.
 
-## Layout
+## A file, byte by byte
 
-```
-REDIS0011                  the word REDIS and a four-digit version
-FA name value              a note about the file; may repeat
-FE number                  the database that follows
-FB size size               how many keys, and how many have deadlines
-  FC <8 bytes>             a deadline in ms, little-endian, for the next key
-  FD <4 bytes>             a deadline in seconds, little-endian
-  type key value           repeat for each key
-FF                         the end
-<8 bytes>                  checksum, little-endian; all zeros means none
-```
+This is not a text file. Each byte has a job, and the reader learns what comes next from the byte before.
 
-Type 0 is a string. The finished server also uses 1 for a list (a count, then strings) and 5 for a sorted set (a count, then a string and an 8-byte float for each member).
+[Figure: A whole snapshot](https://jeyavardhan-l.github.io/creating-redis/snapshots.html#rdbfile) This file holds one key, fruit, with the value plum. Click any part to see what it means.
 
-## Lengths
-
-The top two bits of the first byte tell you how a length is stored:
-
-| First byte | Length |
+| Byte | What follows |
 |---|---|
-| `00xxxxxx` | The other 6 bits |
-| `01xxxxxx` | Those 6 bits and the next byte |
-| `10000000` | The next 4 bytes, big-endian |
-| `10000001` | The next 8 bytes, big-endian |
-| `11xxxxxx` | Not a length: the string is stored in a special way |
+| `FA` | A note about the file: a name and a value |
+| `FE` | The number of the database |
+| `FB` | Two sizes: how many keys, and how many of them have deadlines |
+| `FC` | A deadline in milliseconds, 8 bytes, for the next key |
+| `FD` | A deadline in seconds, 4 bytes, for the next key |
+| `00`, `01`, `05` | A key with a string, a list or a sorted set |
+| `FF` | The end, then 8 bytes of checksum |
 
-The special ways are 0, 1 and 2 for a little-endian signed integer of 1, 2 or 4 bytes, and 3 for LZF compression. Lengths are big-endian and nearly everything else is little-endian, so watch for that.
+## Lengths that grow only when needed
 
-### A whole file, byte by byte
+Most strings are short, so it would be wasteful to spend eight bytes on every length. The first two bits of a length say how many bytes it takes.
 
-This file holds one key, `fruit`, with the value `plum`:
+[Figure: How a length is stored](https://jeyavardhan-l.github.io/creating-redis/snapshots.html#lengths) Move the slider and watch the number of bytes jump from one to two to five.
 
-```text
-52 45 44 49 53 30 30 31 31    REDIS0011
-FE 00                         database 0
-FB 01 00                      1 key, 0 with a deadline
-00                            type 0: a string
-05 66 72 75 69 74             5 bytes: fruit
-04 70 6C 75 6D                4 bytes: plum
-FF                            the end
-00 00 00 00 00 00 00 00       no checksum
-```
+The fourth pattern, `11`, is not a length at all. It says "this string is packed in a special way": as a small number, or compressed.
 
-To look at a real file this way, use `xxd dump.rdb` on Linux and macOS, or `Format-Hex dump.rdb` in PowerShell.
+> **Trap.** Lengths are stored with the largest byte first, and nearly everything else has the smallest byte first. In Python's `struct` module that is `>` and `<`.
 
-### Reading a length
+## Step 1: a reader that remembers its place
 
-Write a small reader that remembers its place in the data. Everything else is built from `take` and `length`.
-
-```python
+```python new rdb.py
+"""Snapshots, in the RDB file format."""
+import os
 import struct
+from collections import deque
+from pathlib import Path
+
+from commands import command
+from resp import OK, encode_command, take_command
+from sorted_sets import SortedSet
+from streams import Stream, show_id
+
+STRING, LIST, SORTED_SET = 0, 1, 5
+NOTE, SIZES, EXPIRE_MS, EXPIRE_S, DATABASE, END = range(0xFA, 0x100)
+
 
 class Reader:
     def __init__(self, data):
@@ -66,119 +56,294 @@ class Reader:
 
     def take(self, count):
         if self.at + count > len(self.data):
-            raise ValueError("the file ends too early")
+            raise ValueError("the snapshot ends too early")
         self.at += count
         return self.data[self.at - count:self.at]
 
+    def number(self, layout):
+        """One number, in the notation of Python's struct module."""
+        return struct.unpack(layout, self.take(struct.calcsize(layout)))[0]
+
     def length(self):
-        """Returns (number, special). When special is true, it is not a length."""
+        """(number, False), or (kind, True) for a specially packed string."""
         first = self.take(1)[0]
-        top, rest = first >> 6, first & 0b0011_1111
-        if top == 0:
+        pattern, rest = first >> 6, first & 0b111111
+        if pattern == 0b00:
             return rest, False
-        if top == 1:
+        if pattern == 0b01:
             return rest << 8 | self.take(1)[0], False
-        if top == 3:
+        if pattern == 0b11:
             return rest, True
-        if first == 0x80:
-            return struct.unpack(">I", self.take(4))[0], False
-        if first == 0x81:
-            return struct.unpack(">Q", self.take(8))[0], False
-        raise ValueError(f"unknown length byte {first:#x}")
+        return self.number(">Q" if first == 0x81 else ">I"), False
 
     def string(self):
-        number, special = self.length()
+        size, special = self.length()
         if not special:
-            return self.take(number)
-        if number <= 2:
-            return str(int.from_bytes(self.take(1 << number), "little", signed=True)).encode()
-        raise NotImplementedError("LZF is next")
-
-assert Reader(b"\x05").length() == (5, False)
-assert Reader(b"\x42\xbc").length() == (700, False)
-assert Reader(b"\x04plum").string() == b"plum"
-assert Reader(b"\xc0\x85").string() == b"-123"
+            return self.take(size)
+        if size < 3:                # a small number, in 1, 2 or 4 bytes
+            return b"%d" % self.number(("<b", "<h", "<i")[size])
+        if size == 3:
+            packed, full = self.length()[0], self.length()[0]
+            return unpack_lzf(self.take(packed), full)
+        raise ValueError("unknown kind of string")
 ```
 
-With that, loading is a loop: read one byte, and choose what to do by its value. Keep a deadline you have just read in a variable, use it for the next key, then clear it.
+Everything else is built from these four small functions.
 
-## LZF
+## Step 2: unpack compressed strings
 
-After the marker come two lengths, packed and unpacked, and then the packed bytes. Read one control byte at a time:
+Redis compresses long strings with a simple method called LZF. The packed data is a row of instructions, and there are only two kinds. "Here are some new bytes, copy them." And "go back this far in what you have already written, and repeat that many bytes".
 
-- Below 32: copy the next `control + 1` bytes.
-- Otherwise: copy from what you have already written. The top 3 bits are the length; if they are 7, add the next byte to them. Then add 2. The low 5 bits and one more byte say how far back to go, minus one.
-
-Copy one byte at a time, because the copy may read bytes it has only just written. That is how a few bytes unpack to a long run of the same letter.
-
-In code:
-
-```python
+```python add rdb.py
 def unpack_lzf(data, size):
     out, at = bytearray(), 0
     while at < len(data):
         control = data[at]
         at += 1
-        if control < 32:
+        if control < 32:            # new bytes follow
             out += data[at:at + control + 1]
             at += control + 1
             continue
-        length = control >> 5
-        if length == 7:
-            length += data[at]
+        count = control >> 5        # repeat something from before
+        if count == 7:
+            count += data[at]
             at += 1
         back = ((control & 31) << 8 | data[at]) + 1
         at += 1
-        for _ in range(length + 2):
+        if back > len(out):
+            raise ValueError("bad compressed string")
+        for _ in range(count + 2):
             out.append(out[-back])
     if len(out) != size:
-        raise ValueError("wrong size")
+        raise ValueError("bad compressed string")
     return bytes(out)
+```
 
-# One literal "a", then "copy 19 bytes from 1 byte back".
+It copies one byte at a time for a reason. The bytes to repeat may include some that were written a moment ago. That is how five bytes can turn into a long run of the same letter:
+
+```python try
+from rdb import Reader, unpack_lzf
+
+assert Reader(b"\x05").length() == (5, False)
+assert Reader(b"\x42\xbc").length() == (700, False)
+assert Reader(b"\x04plum").string() == b"plum"
+assert Reader(b"\xc0\x85").string() == b"-123"
+# one new "a", then: go back 1 byte and repeat 19 times
 assert unpack_lzf(b"\x00a\xe0\x0a\x00", 20) == b"a" * 20
 ```
 
-`back` comes from the file, so it cannot be trusted. Before copying, check that it does not reach back past the start of `out`.
+## Step 3: load
 
-## Build it
+Loading is one loop. Read a byte, and let it decide what to do. A deadline comes before its key, so keep it until the key has arrived.
 
-- `--dbfilename` names the file inside `--dir`. Load it at startup. A missing file means an empty server.
-- `CONFIG GET dir` and `CONFIG GET dbfilename`.
-- `SAVE` writes the file and returns `OK`.
-- Stop with a clear message if you meet a type you do not know. Its size is unknown too, so you cannot skip it.
+```python add rdb.py
+STREAMS = b"kvlab-streams"          # our own note, explained in step 4
 
-Save to a temporary file, sync it, then rename it over the old one. A crash halfway then leaves the old file whole.
 
-Streams have a complicated layout of their own. The finished server avoids it by storing them as `XADD` commands in an `FA` note, which other readers skip. The file remains valid, but another program will not see the streams.
+def load(data, server, session):
+    reader, store = Reader(data), server.store
+    if reader.take(5) != b"REDIS":
+        raise ValueError("this is not a snapshot")
+    reader.take(4)                  # the version
+    deadline = None
+    while (kind := reader.take(1)[0]) != END:
+        if kind == NOTE:
+            name, value = reader.string(), reader.string()
+            if name == STREAMS:
+                run_commands(value, server, session)
+        elif kind == DATABASE:
+            reader.length()
+        elif kind == SIZES:
+            reader.length(), reader.length()
+        elif kind == EXPIRE_MS:
+            deadline = reader.number("<Q")
+        elif kind == EXPIRE_S:
+            deadline = reader.number("<I") * 1000
+        else:
+            key = reader.string()
+            store.put(key, read_value(reader, kind))
+            if deadline is not None:
+                store.set_deadline(key, deadline)
+            deadline = None
 
-## Check
+
+def read_value(reader, kind):
+    if kind == STRING:
+        return reader.string()
+    if kind == LIST:
+        return deque(reader.string() for _ in range(reader.length()[0]))
+    if kind == SORTED_SET:
+        names = SortedSet()
+        for _ in range(reader.length()[0]):
+            name = reader.string()
+            names.add(name, reader.number("<d"))
+        return names
+    raise ValueError(f"cannot read values of kind {kind}")
+
+
+def run_commands(data, server, session):
+    at = 0
+    while (found := take_command(data, at)) is not None:
+        words, at = found
+        server.dispatch(session, words)
+```
+
+If the kind is unknown, stop. You cannot skip it, because you do not know how long it is.
+
+## Step 4: save
+
+Writing is the same in the other direction, and shorter, because you may always choose the simplest form.
+
+Streams have a complicated layout of their own in RDB. This server avoids it: it writes them as `XADD` commands into a note, and other programs skip notes they do not know. The file stays valid, but another program will not see your streams.
+
+```python add rdb.py
+def pack_length(number):
+    if number < 2**6:
+        return bytes([number])
+    if number < 2**14:
+        return struct.pack(">H", 0b01 << 14 | number)
+    if number < 2**32:
+        return b"\x80" + struct.pack(">I", number)
+    return b"\x81" + struct.pack(">Q", number)
+
+
+def pack_string(data):
+    return pack_length(len(data)) + data
+
+
+def pack_value(value):
+    if isinstance(value, bytes):
+        return STRING, pack_string(value)
+    size = pack_length(len(value))
+    if isinstance(value, deque):
+        return LIST, size + b"".join(map(pack_string, value))
+    return SORTED_SET, size + b"".join(
+        pack_string(name) + struct.pack("<d", score)
+        for score, name in value.order)
+
+
+def stream_commands(store, key):
+    stream = store.data[key]
+    for entry_id, fields in zip(stream.ids, stream.fields):
+        yield encode_command([b"XADD", key, show_id(entry_id), *fields])
+    if key in store.deadlines:
+        yield encode_command([b"PEXPIREAT", key, store.deadlines[key]])
+
+
+def dump(store):
+    """The whole store, as the bytes of a snapshot."""
+    out, streams = [b"REDIS0011"], []
+    for key in store.live_keys():
+        if isinstance(store.data[key], Stream):
+            streams += stream_commands(store, key)
+            continue
+        if len(out) == 1:
+            out.append(bytes([DATABASE, 0]))
+        if key in store.deadlines:
+            out.append(bytes([EXPIRE_MS])
+                       + struct.pack("<Q", store.deadlines[key]))
+        kind, body = pack_value(store.data[key])
+        out.append(bytes([kind]) + pack_string(key) + body)
+    if streams:
+        out.append(bytes([NOTE]) + pack_string(STREAMS)
+                   + pack_string(b"".join(streams)))
+    return b"".join(out) + bytes([END]) + bytes(8)
+```
+
+The eight zero bytes at the end mean "no checksum". That is allowed.
+
+## Step 5: never destroy the old picture
+
+What if the power fails while you are writing the file? The old snapshot would be half overwritten, and you would have nothing. So write to a second file, force it onto the disk, and then rename it. A rename happens in one step. At every moment the name points to a complete file, the old one or the new one.
+
+```python add rdb.py
+def path_of(options):
+    return Path(options.dir) / options.dbfilename
+
+
+@command("SAVE", 0)
+def save(server, session):
+    path = path_of(server.options)
+    beside = path.with_name(path.name + ".tmp")
+    with open(beside, "wb") as file:
+        file.write(dump(server.store))
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(beside, path)
+    return OK
+```
+
+## Step 6: load at startup
+
+If there is a log, it knows more than the snapshot, so the log wins. A missing file simply means an empty server.
+
+```python replace server.py Server.load
+    def load(self):
+        """Fill the store from disk."""
+        self.loading = self.store.ignore_deadlines = True
+        snapshot = rdb.path_of(self.options)
+        if self.options.appendonly == "yes":
+            log = AppendLog(self.options)
+            log.open(self, Session())
+            self.log = log
+        elif snapshot.exists():
+            rdb.load(snapshot.read_bytes(), self, Session())
+        self.loading = self.store.ignore_deadlines = False
+```
+
+```python imports server.py
+import rdb
+```
+
+```python extend main.py add_options
+    parser.add_argument("--dbfilename", default="dump.rdb")
+```
+
+## See it work
+
+```
+python workspace/main.py --dir workspace
+```
+
+```
+python talk.py
+6379> SET fruit plum
+OK
+6379> SAVE
+OK
+```
+
+Restart the server, and `GET fruit` still answers. To look at the bytes of the file, use this in PowerShell, or `xxd workspace/dump.rdb` on macOS and Linux:
+
+```
+Format-Hex workspace/dump.rdb
+```
 
 ```
 python check.py 11
 ```
 
-The tests build files by hand, byte by byte. [test_11_snapshots.py](../tests/test_11_snapshots.py) is worth reading when a length goes wrong.
+The checker builds its own files, byte by byte, and lets your server read them.
+
+## Say it out loud
+
+**In:** Snapshot or log: which one would you use?
+
+**Out:** They are good at different things. The log loses very little, a second at most with the default setting, but it is large and slow to load. The snapshot is compact and loads fast, but everything after it is lost. Redis can use both: a snapshot as the starting point, and a log with the changes since then.
 
 ## Test yourself
 
-<details><summary>Log or snapshot: which loses less, and which starts faster?</summary>
+<details><summary>SAVE takes three seconds for a big dataset. What do clients notice?</summary>
 
-The log loses less, about a second at worst with the default setting. The snapshot starts faster, because it loads values and does not have to repeat their history. That is why the append log keeps a snapshot as its base.
+They all wait, because there is one thread. Redis has `BGSAVE` for this. It makes a copy of its own process, and the copy writes the file while the original goes on working.
 </details>
 
-<details><summary>Why rename a temporary file instead of writing over the old one?</summary>
+<details><summary>A key in the file expired yesterday. What should happen?</summary>
 
-If the program dies halfway through, the old file is still complete. A rename within one folder happens in a single step: at any moment the name points to the whole old file or the whole new one.
+No client may see it. Your server loads it together with its deadline, and the check on access removes it.
 </details>
 
-<details><summary>A key in the file expired yesterday. Should you load it?</summary>
+<details><summary>Why not just write the file over the old one?</summary>
 
-Either skip it or load it with its deadline, and let the check on access remove it. A client must not be able to see it either way.
+Because a crash halfway leaves you with neither the old data nor the new data.
 </details>
-
-## Go further
-
-`SAVE` stops everything while it writes. Redis has `BGSAVE`, which forks: the child process has a frozen copy of memory and writes it while the parent carries on. The two share memory until one of them changes it. Try it on Linux or macOS with `os.fork`.
-
-Reference: [rdb.py](../reference/rdb.py). Manual: [Persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/).

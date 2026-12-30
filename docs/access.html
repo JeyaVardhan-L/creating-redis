@@ -1,126 +1,216 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lesson 13: Access · kvlab</title>
-<meta name="description" content="Ask clients who they are before doing what they say.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>13. Who are you? · Build Redis</title>
+<meta name="description" content="Ask clients for a password before doing what they say.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/access.html">
-<meta property="og:title" content="Lesson 13: Access · kvlab">
-<meta property="og:description" content="Ask clients who they are before doing what they say.">
+<meta property="og:title" content="13. Who are you? · Build Redis">
+<meta property="og:description" content="Ask clients for a password before doing what they say.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/access.html">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
-<link rel="stylesheet" href="style.css">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><div class="container bar__in">
-<a class="brand" href="index.html">kvlab</a>
-<nav aria-label="Main"><a href="index.html#lessons" aria-current="true">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
-<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
-</div></header>
-<div class="container read">
-<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html" aria-current="page"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
-<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html" aria-current="page"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
-<main id="main" class="prose">
-<h1>Access</h1>
-<p>Ask clients who they are before doing what they say.</p>
-<h2 id="the-idea">The idea</h2>
-<p>Each connection has a user, or none yet. New connections become the user <code>default</code>. While that user needs no password, everyone gets in, and that is how Redis starts. Give it a password, and new connections have to log in first.</p>
-<p>Put the check in one place, before any command runs. A check inside each command will be forgotten in one of them.</p>
-<h2 id="build-it">Build it</h2>
-<div class="table"><table><thead><tr><th scope="col">Command</th><th scope="col">Reply</th></tr></thead><tbody><tr><td><code>AUTH password</code></td><td><code>OK</code>, as the user <code>default</code></td></tr><tr><td><code>AUTH name password</code></td><td><code>OK</code>, or an error starting <code>WRONGPASS</code></td></tr><tr><td><code>ACL WHOAMI</code></td><td>The current user’s name</td></tr><tr><td><code>ACL SETUSER name rule...</code></td><td><code>OK</code></td></tr><tr><td><code>ACL GETUSER name</code></td><td>Names and values in turn, starting with <code>flags</code> and <code>passwords</code></td></tr></tbody></table></div>
-<p>A client that has not logged in may only use <code>AUTH</code> and <code>QUIT</code>. Anything else gets an error starting <code>NOAUTH</code>.</p>
-<div class="table"><table><thead><tr><th scope="col">Rule</th><th scope="col">Effect</th></tr></thead><tbody><tr><td><code>on</code>, <code>off</code></td><td>Allow or refuse logging in</td></tr><tr><td><code>&gt;secret</code></td><td>Add a password, and drop <code>nopass</code></td></tr><tr><td><code>&lt;secret</code></td><td>Remove a password</td></tr><tr><td><code>nopass</code></td><td>Any password works; forgets the stored ones</td></tr><tr><td><code>resetpass</code></td><td>Forget all passwords, and drop <code>nopass</code></td></tr></tbody></table></div>
-<p>A user may have several passwords, so you can hand out a new one before retiring the old. A new user starts <code>off</code> with no password. <code>--requirepass secret</code> sets the default user’s password at startup.</p>
-<p>Connections that are already logged in stay logged in when a password changes. Apply all the rules of one <code>SETUSER</code>, or none of them.</p>
-<h2 id="step-by-step">Step by step</h2>
-<p><strong>Keep the state on the connection.</strong> One field is enough: the user’s name, or <code>None</code> before login.</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Python code"><code><span class="k">import</span> hashlib
-<span class="k">import</span> hmac
+<header class="topbar">
+<a class="brand" href="index.html">Build Redis <span>/ field guide</span></a>
+<nav class="nav" aria-label="Main"><a href="index.html">Guide</a><a href="story.html" class="opt">Story</a><a href="commands.html">Commands</a><a href="test.html">Test</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+</header>
+<main class="page" id="main">
+<div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
+<div class="divider">13 &middot; Who are you?</div>
+<article>
+<header class="chapter-head"><span class="num">CHAPTER 13</span><h1>Who are you?</h1><p class="lede">Ask clients for a password before doing what they say.</p></header>
+<div class="prose">
+<details class="jump"><summary>On this page</summary><ol><li><a href="#one-door-before-everything-else">One door, before everything else</a></li><li><a href="#never-keep-the-password">Never keep the password</a></li><li><a href="#step-1-users-and-rules">Step 1: users and rules</a></li><li><a href="#step-2-log-in">Step 2: log in</a></li><li><a href="#step-3-manage-users">Step 3: manage users</a></li><li><a href="#step-4-connect-it">Step 4: connect it</a></li><li><a href="#see-it-work">See it work</a></li><li><a href="#say-it-out-loud">Say it out loud</a></li><li><a href="#test-yourself">Test yourself</a></li></ol></details>
+<p>Your server does whatever it is told, by anybody who can reach it. One day someone finds Nightowl’s port and sends <code>FLUSHALL</code>. It is a single word, and everything is gone.</p>
+<p>This chapter adds users and passwords. The code is short, because the hard part is already done: every command passes through one place.</p>
+<h2 id="one-door-before-everything-else">One door, before everything else</h2>
+<p>You could check the password inside each command. With sixty commands, one of them would be forgotten, and one is enough. So the check stands at the entrance, in the list from chapter 9.</p>
+<figure class="fig" id="doors"><span class="fig-label">FIG_026</span><div class="fig-body" data-fig="doors"><noscript>This figure needs JavaScript.</noscript></div><figcaption><b>The way in</b> Choose who is asking and what they send. Watch which door stops them, and read the error they get.</figcaption></figure>
+<p>Each connection has a user, or none yet. New connections become the user <code>default</code>. As long as that user needs no password, everybody is in, and that is how Redis starts.</p>
+<h2 id="never-keep-the-password">Never keep the password</h2>
+<p>If someone copies your server’s memory or its settings, they should not find any passwords there. So store a <em>hash</em>, a number that is calculated from the password and cannot be turned back. When somebody logs in, calculate the hash of what they sent and compare.</p>
+<p>Redis uses SHA-256 for this. It is fast, and for passwords that is a weakness: whoever gets the hash can try billions of guesses a second. A website should use a slow function made for the job, such as Argon2 or scrypt. Redis checks passwords on its only thread, where a slow function would stop everybody, and so its manual recommends long random passwords.</p>
+<h2 id="step-1-users-and-rules"><span class="step">Step 1</span>Users and rules</h2>
+<p>A user is described by rules, small words that each change one thing:</p>
+<div class="table"><table><thead><tr><th scope="col">Rule</th><th scope="col">Effect</th></tr></thead><tbody><tr><td><code>on</code>, <code>off</code></td><td>May this user log in?</td></tr><tr><td><code>&gt;secret</code></td><td>Add a password</td></tr><tr><td><code>&lt;secret</code></td><td>Remove a password</td></tr><tr><td><code>nopass</code></td><td>Any password works</td></tr><tr><td><code>resetpass</code></td><td>Forget all passwords</td></tr></tbody></table></div>
+<p>A user can have several passwords. That lets you hand out a new one before you take away the old one.</p>
+<div class="excerpt"><header><span><b>access.py</b> <span class="do">New file</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="access.py: New file"><code data-code><span class="tk-s">"""Users, passwords, and the check at the door."""</span>
+<span class="tk-k">import</span> copy
+<span class="tk-k">import</span> hashlib
+<span class="tk-k">import</span> hmac
 
-<span class="k">def</span> digest(password):
-    <span class="k">return</span> hashlib.sha256(password).hexdigest()
+<span class="tk-k">from</span> commands <span class="tk-k">import</span> CHECKS, MANY, command
+<span class="tk-k">from</span> resp <span class="tk-k">import</span> OK, ReplyError
 
-<span class="k">class</span> User:
-    <span class="k">def</span> __init__(self):
-        self.enabled = <span class="k">False</span>
-        self.nopass = <span class="k">False</span>
-        self.passwords = []
 
-    <span class="k">def</span> apply(self, rule):
-        <span class="k">if</span> rule <span class="k">in</span> (<span class="s">b"on"</span>, <span class="s">b"off"</span>):
-            self.enabled = rule == <span class="s">b"on"</span>
-        <span class="k">elif</span> rule == <span class="s">b"nopass"</span>:
-            self.nopass, self.passwords = <span class="k">True</span>, []
-        <span class="k">elif</span> rule == <span class="s">b"resetpass"</span>:
-            self.nopass, self.passwords = <span class="k">False</span>, []
-        <span class="k">elif</span> rule.startswith(<span class="s">b"&gt;"</span>):
-            self.nopass = <span class="k">False</span>
-            <span class="k">if</span> digest(rule[1:]) <span class="k">not</span> <span class="k">in</span> self.passwords:
+<span class="tk-k">def</span> digest(password):
+    <span class="tk-k">return</span> hashlib.sha256(password).hexdigest()
+
+
+<span class="tk-k">class</span> User:
+    <span class="tk-k">def</span> __init__(self):
+        self.enabled = <span class="tk-k">False</span>
+        self.nopass = <span class="tk-k">False</span>
+        self.passwords = []         <span class="tk-c"># hashes, never the passwords</span>
+
+    <span class="tk-k">def</span> apply(self, rule):
+        <span class="tk-k">if</span> rule <span class="tk-k">in</span> (<span class="tk-s">b"on"</span>, <span class="tk-s">b"off"</span>):
+            self.enabled = rule == <span class="tk-s">b"on"</span>
+        <span class="tk-k">elif</span> rule <span class="tk-k">in</span> (<span class="tk-s">b"nopass"</span>, <span class="tk-s">b"resetpass"</span>):
+            self.nopass, self.passwords = rule == <span class="tk-s">b"nopass"</span>, []
+        <span class="tk-k">elif</span> rule[:1] == <span class="tk-s">b"&gt;"</span>:
+            self.nopass = <span class="tk-k">False</span>
+            <span class="tk-k">if</span> digest(rule[1:]) <span class="tk-k">not</span> <span class="tk-k">in</span> self.passwords:
                 self.passwords.append(digest(rule[1:]))
-        <span class="k">elif</span> rule.startswith(<span class="s">b"&lt;"</span>):
+        <span class="tk-k">elif</span> rule[:1] == <span class="tk-s">b"&lt;"</span> <span class="tk-k">and</span> digest(rule[1:]) <span class="tk-k">in</span> self.passwords:
             self.passwords.remove(digest(rule[1:]))
-        <span class="k">else</span>:
-            <span class="k">raise</span> ValueError(<span class="s">"ERR Error in ACL SETUSER modifier"</span>)
+        <span class="tk-k">else</span>:
+            shown = rule.decode(<span class="tk-s">"utf-8"</span>, <span class="tk-s">"replace"</span>)
+            <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR Error in ACL SETUSER modifier "</span>
+                             <span class="tk-s">f"</span><span class="tk-s">'</span>{shown}<span class="tk-s">': Syntax error</span><span class="tk-s">"</span>)
 
-    <span class="k">def</span> accepts(self, password):
+    <span class="tk-k">def</span> accepts(self, password):
         given = digest(password)
-        matches = [hmac.compare_digest(given, known) <span class="k">for</span> known <span class="k">in</span> self.passwords]
-        <span class="k">return</span> self.enabled <span class="k">and</span> (self.nopass <span class="k">or</span> any(matches))
+        matches = [hmac.compare_digest(given, known)
+                   <span class="tk-k">for</span> known <span class="tk-k">in</span> self.passwords]
+        <span class="tk-k">return</span> self.enabled <span class="tk-k">and</span> (self.nopass <span class="tk-k">or</span> any(matches))
+</code></pre></div>
+<div class="trap"><p><strong>Trap.</strong> Adding a password must also switch <code>nopass</code> off. Otherwise the new password protects nothing, and whoever set it believes that it does.</p></div>
+<p><code>hmac.compare_digest</code> always takes the same time. An ordinary comparison stops at the first difference, and how long it took could tell an attacker how close a guess was.</p>
+<div class="excerpt"><header><span><b>try.py</b> <span class="do">Try it</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="try.py: Try it"><code data-code><span class="tk-k">from</span> access <span class="tk-k">import</span> User
 
 maya = User()
-maya.apply(<span class="s">b"&gt;one"</span>)
-<span class="k">assert</span> <span class="k">not</span> maya.accepts(<span class="s">b"one"</span>)               <span class="c"># still off</span>
-maya.apply(<span class="s">b"on"</span>)
-<span class="k">assert</span> maya.accepts(<span class="s">b"one"</span>) <span class="k">and</span> <span class="k">not</span> maya.accepts(<span class="s">b"two"</span>)
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p><strong>Apply rules to a copy.</strong> Make a copy of the user, apply every rule to it, and store it only if none of them failed. This is the “check first, then change” habit from lesson 4.</p>
-<p><strong>Put the check first.</strong> The order in dispatch matters:</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Diagram"><code>1. does the command exist, with the right number of arguments?
-2. is the client logged in?                    otherwise NOAUTH
-3. is it in subscribed mode?                   only a few commands allowed
-4. is this a replica, and the command a write? otherwise READONLY
-5. is a transaction open?                      then queue it
-6. run it
+maya.apply(<span class="tk-s">b"&gt;one"</span>)
+<span class="tk-k">assert</span> <span class="tk-k">not</span> maya.accepts(<span class="tk-s">b"one"</span>)     <span class="tk-c"># still switched off</span>
+maya.apply(<span class="tk-s">b"on"</span>)
+<span class="tk-k">assert</span> maya.accepts(<span class="tk-s">b"one"</span>) <span class="tk-k">and</span> <span class="tk-k">not</span> maya.accepts(<span class="tk-s">b"two"</span>)
 </code></pre></div>
-<p><strong>Use the same path for <code>--requirepass</code>.</strong> At startup, apply the rule <code>&gt;secret</code> to the default user. Then there is only one kind of password to get right.</p>
-<h2 id="storing-passwords">Storing passwords</h2>
-<p>Keep a hash, never the password. Redis uses plain SHA-256 and shows the digest in <code>ACL GETUSER</code>.</p>
-<p>That is weaker than it sounds. SHA-256 is fast, so someone who gets the digest can try billions of guesses a second. A website should use a slow function made for the job, such as Argon2 or scrypt. Redis checks passwords on its only thread, where a slow function would hold up everyone, and its manual advises long random passwords instead.</p>
-<p>Compare digests with a function that always takes the same time, such as <code>hmac.compare_digest</code>. An ordinary comparison stops at the first difference, and that timing can leak information.</p>
-<h2 id="where-people-trip">Where people trip</h2>
-<ul><li>Answering “no such user” and “wrong password” differently. Strangers can then find out which names exist.</li><li>Passwords travel as plain text. Without TLS, anyone on the path can read them. Listen on <code>127.0.0.1</code> unless you have a reason not to.</li><li>Accepting rules you do not enforce. The finished server refuses rules such as <code>-@all</code>, because pretending would be worse.</li></ul>
-<h2 id="check">Check</h2>
-<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 13
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+<h2 id="step-2-log-in"><span class="step">Step 2</span>Log in</h2>
+<p>“No such user” and “wrong password” get the same answer. Otherwise a stranger could find out which names exist.</p>
+<div class="excerpt"><header><span><b>access.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="access.py: Add to the end"><code data-code><span class="tk-k">def</span> first_users(password):
+    <span class="tk-s">"""The user that every new connection starts as."""</span>
+    default = User()
+    <span class="tk-k">for</span> rule <span class="tk-k">in</span> (<span class="tk-s">b"on"</span>, <span class="tk-s">b"nopass"</span>):
+        default.apply(rule)
+    <span class="tk-k">if</span> password:
+        default.apply(<span class="tk-s">b"&gt;"</span> + password.encode())
+    <span class="tk-k">return</span> {<span class="tk-s">b"default"</span>: default}
+
+
+@command(<span class="tk-s">"AUTH"</span>, 1, 2)
+<span class="tk-k">def</span> auth(server, session, *words):
+    name = words[0] <span class="tk-k">if</span> len(words) == 2 <span class="tk-k">else</span> <span class="tk-s">b"default"</span>
+    user = server.users.get(name)
+    <span class="tk-k">if</span> user <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">or</span> <span class="tk-k">not</span> user.accepts(words[-1]):
+        <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"WRONGPASS invalid username-password pair "</span>
+                         <span class="tk-s">"or user is disabled."</span>)
+    session.user = name
+    <span class="tk-k">return</span> OK
+
+
+<span class="tk-k">def</span> must_log_in(server, session, name, command):
+    <span class="tk-k">if</span> session.user <span class="tk-k">is</span> <span class="tk-k">None</span> <span class="tk-k">and</span> name <span class="tk-k">not</span> <span class="tk-k">in</span> (<span class="tk-s">"AUTH"</span>, <span class="tk-s">"QUIT"</span>):
+        <span class="tk-k">return</span> <span class="tk-s">"NOAUTH Authentication required."</span>
+
+
+CHECKS.insert(0, must_log_in)       <span class="tk-c"># before all the other doors</span>
+</code></pre></div>
+<p><code>insert(0, ...)</code> puts this check in front of the others. A stranger should not even learn whether this server is a replica.</p>
+<h2 id="step-3-manage-users"><span class="step">Step 3</span>Manage users</h2>
+<p><code>ACL SETUSER</code> gets several rules at once, and one of them may be wrong. Apply them to a copy, and store the copy only if all of them worked. It is the rule from chapter 4 again: check first, then change.</p>
+<div class="excerpt"><header><span><b>access.py</b> <span class="do">Add to the end</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="access.py: Add to the end"><code data-code>@command(<span class="tk-s">"ACL"</span>, 1, MANY)
+<span class="tk-k">def</span> acl(server, session, action, *words):
+    action = action.upper()
+    <span class="tk-k">if</span> action == <span class="tk-s">b"WHOAMI"</span> <span class="tk-k">and</span> <span class="tk-k">not</span> words:
+        <span class="tk-k">return</span> session.user
+    <span class="tk-k">if</span> action == <span class="tk-s">b"SETUSER"</span> <span class="tk-k">and</span> words:
+        name, *rules = words
+        user = copy.deepcopy(server.users.get(name) <span class="tk-k">or</span> User())
+        <span class="tk-k">for</span> rule <span class="tk-k">in</span> rules:
+            user.apply(rule)
+        server.users[name] = user
+        <span class="tk-k">return</span> OK
+    <span class="tk-k">if</span> action == <span class="tk-s">b"GETUSER"</span> <span class="tk-k">and</span> len(words) == 1:
+        user = server.users.get(words[0])
+        <span class="tk-k">if</span> user <span class="tk-k">is</span> <span class="tk-k">None</span>:
+            <span class="tk-k">return</span> <span class="tk-k">None</span>
+        flags = [<span class="tk-s">"on"</span> <span class="tk-k">if</span> user.enabled <span class="tk-k">else</span> <span class="tk-s">"off"</span>]
+        <span class="tk-k">if</span> user.nopass:
+            flags.append(<span class="tk-s">"nopass"</span>)
+        <span class="tk-k">return</span> [<span class="tk-s">"flags"</span>, flags, <span class="tk-s">"passwords"</span>, user.passwords]
+    <span class="tk-k">raise</span> ReplyError(<span class="tk-s">"ERR unknown ACL command or wrong number of arguments"</span>)
+</code></pre></div>
+<h2 id="step-4-connect-it"><span class="step">Step 4</span>Connect it</h2>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Session.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Session.__init__"><span class="ctx">class Session:
+    def __init__(self, connection=None):
+        ...
+</span><code data-code>        self.user = <span class="tk-k">None</span>            <span class="tk-c"># nobody, until they log in</span>
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Server.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Server.__init__"><span class="ctx">class Server:
+    def __init__(self, options):
+        ...
+</span><code data-code>        self.users = access.first_users(options.requirepass)
+</code></pre></div>
+<p>A new connection is let in as <code>default</code> if that user needs no password:</p>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the function Connection.__init__</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the function Connection.__init__"><span class="ctx">class Connection(asyncio.Protocol):
+    def __init__(self, server):
+        ...
+</span><code data-code>        <span class="tk-k">if</span> server.users[<span class="tk-s">b"default"</span>].accepts(<span class="tk-s">b""</span>):
+            self.session.user = <span class="tk-s">b"default"</span>
+</code></pre></div>
+<div class="excerpt"><header><span><b>server.py</b> <span class="do">Add to the imports</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="server.py: Add to the imports"><code data-code><span class="tk-k">import</span> access
+</code></pre></div>
+<div class="excerpt"><header><span><b>main.py</b> <span class="do">Add to the function add_options</span></span><button class="copy" type="button" hidden>Copy</button></header><pre tabindex="0" role="region" aria-label="main.py: Add to the function add_options"><span class="ctx">def add_options(parser):
+    ...
+</span><code data-code>    parser.add_argument(<span class="tk-s">"--requirepass"</span>)
+</code></pre></div>
+<h2 id="see-it-work">See it work</h2>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python workspace/main.py --requirepass tulip
+</code></pre></div>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python talk.py
+6379&gt; GET stock
+(error) NOAUTH Authentication required.
+6379&gt; AUTH rose
+(error) WRONGPASS invalid username-password pair or user is disabled.
+6379&gt; AUTH tulip
+OK
+6379&gt; GET stock
+(nothing)
+</code></pre></div>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 13
+</code></pre></div>
+<p>If all thirteen lines say <code>pass</code>, you have built a server that speaks the language of Redis and survives a crash. You know every line of it, and why it is there.</p>
+<div class="trap"><p><strong>Trap.</strong> Passwords travel as plain text. Anyone on the network path can read them. Your server listens on <code>127.0.0.1</code>, where only programs on the same computer can reach it. Keep it that way.</p></div>
+<h2 id="say-it-out-loud">Say it out loud</h2>
+<div class="qa"><div class="row"><span class="lab">IN:</span><span class="q">Why does Redis check passwords with a fast hash, when everyone says to use a slow one?</span></div><div class="row"><span class="lab">OUT:</span><div class="a">Because the check happens on the thread that serves everybody. A function that takes 100 milliseconds would stop all clients for that time at each login, and a stranger could use that to block the server. The price is that a stolen hash can be attacked quickly, so the password has to be long and random.</div></div></div>
 <h2 id="test-yourself">Test yourself</h2>
 <details><summary>You set a password. Do clients that are already connected have to log in?</summary>
-<p>No. They keep the user they had. To force them out, you would have to close their connections.</p>
+<p>No. They keep the user they had. To force them out you would have to close their connections.</p>
 </details>
-<details><summary>Why is dropping nopass part of adding a password?</summary>
-<p>A user with <code>nopass</code> gets in with any password. If the flag stayed, the new password would protect nothing, and the person who set it would believe otherwise.</p>
+<details><summary>Someone steals the hashes. Can they log in with them?</summary>
+<p>Not directly. The server hashes whatever is sent, so sending a hash does not match. They can guess passwords on their own computer until one gives the same hash.</p>
 </details>
-<details><summary>Someone copies the digests from ACL GETUSER. Can they log in with them?</summary>
-<p>Not directly: the server hashes whatever is sent, so sending the digest does not match. They can guess passwords at high speed on their own computer until one produces the same digest. A long random password makes that hopeless.</p>
+<details><summary>A replica follows a master that has a password. What happens?</summary>
+<p>Its <code>PING</code> is answered with <code>NOAUTH</code>, and it reports that it lost the master. Real Redis has the option <code>masterauth</code> for this. With the greeting list from chapter 12, it is one more line. Try it.</p>
 </details>
-<h2 id="go-further">Go further</h2>
-<p>Add rules for commands (<code>+get</code>, <code>-flushall</code>) and keys (<code>~cache:*</code>). For keys you must know which arguments of each command are keys. Where would you keep that information?</p>
-<p>Reference: <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/access.py">access.py</a>, and <code>_refuse</code> in <a href="https://github.com/JeyaVardhan-L/creating-redis/blob/main/reference/server.py">server.py</a>. Manual: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/">ACL</a>.</p>
-<div class="done"><p>Finished when <code>python check.py 13</code> says that all passed. Your progress stays in this browser.</p><button class="key" type="button" data-finish="13_access" hidden>Mark as done</button></div>
-<nav class="turn" aria-label="Before and next"><a href="replication.html"><span>Before this</span>Replication</a><a href="design.html"><span>Next</span>Inside the finished server</a></nav>
-</main>
-<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-idea">The idea</a></li><li><a href="#build-it">Build it</a></li><li><a href="#step-by-step">Step by step</a></li><li><a href="#storing-passwords">Storing passwords</a></li><li><a href="#where-people-trip">Where people trip</a></li><li><a href="#check">Check</a></li><li><a href="#test-yourself">Test yourself</a></li><li><a href="#go-further">Go further</a></li></ul></aside>
+<div class="done"><p>Does <code>python check.py 13</code> say that all passed? Then this chapter is done. Your progress stays in this browser.</p><button class="btn" type="button" data-finish="13_access" hidden>Mark as done</button></div>
 </div>
-<footer class="foot"><div class="container foot__in">
-<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
-<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
-</div></footer>
+</article>
+<nav class="pager measure" aria-label="Before and next"><a href="replication.html"><small>&larr; Before</small>A second server</a><a href="design.html"><small>Next &rarr;</small>Inside the finished server</a></nav>
+<footer class="footer">
+<span>An independent course, not connected to Redis Ltd. For learning, not for real data.</span>
+<span><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></span>
+</footer>
+</main>
+<script src="assets/site.js" defer></script>
+<script src="assets/figures.js" defer></script>
 </body>
 </html>

@@ -1,68 +1,72 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Troubleshooting · kvlab</title>
-<meta name="description" content="What common failures mean and where to look first.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>When something breaks · Build Redis</title>
+<meta name="description" content="What the common failures mean, and where to look first.">
 <link rel="canonical" href="https://jeyavardhan-l.github.io/creating-redis/troubleshooting.html">
-<meta property="og:title" content="Troubleshooting · kvlab">
-<meta property="og:description" content="What common failures mean and where to look first.">
+<meta property="og:title" content="When something breaks · Build Redis">
+<meta property="og:description" content="What the common failures mean, and where to look first.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jeyavardhan-l.github.io/creating-redis/troubleshooting.html">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
-<link rel="stylesheet" href="style.css">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('kvlab-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&amp;display=swap">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header class="bar"><div class="container bar__in">
-<a class="brand" href="index.html">kvlab</a>
-<nav aria-label="Main"><a href="index.html#lessons">Lessons</a><a href="start.html">Start</a><a href="commands.html" class="wide">Commands</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
-<button class="key key--small" type="button" data-theme-toggle hidden>Dark</button>
-</div></header>
-<div class="container read">
-<details class="menu"><summary>All lessons and guide pages</summary><div class="side"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html" aria-current="page"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></div></details>
-<nav class="side" aria-label="Course"><h2>Lessons</h2><ol><li><a href="protocol.html"><span class="n">1</span><span>Protocol</span><span class="d" data-done="01_protocol"></span></a></li><li><a href="strings.html"><span class="n">2</span><span>Strings</span><span class="d" data-done="02_strings"></span></a></li><li><a href="lists.html"><span class="n">3</span><span>Lists</span><span class="d" data-done="03_lists"></span></a></li><li><a href="sorted-sets.html"><span class="n">4</span><span>Sorted sets</span><span class="d" data-done="04_sorted_sets"></span></a></li><li><a href="geo.html"><span class="n">5</span><span>Geo</span><span class="d" data-done="05_geo"></span></a></li><li><a href="bits.html"><span class="n">6</span><span>Bits</span><span class="d" data-done="06_bits"></span></a></li><li><a href="streams.html"><span class="n">7</span><span>Streams</span><span class="d" data-done="07_streams"></span></a></li><li><a href="transactions.html"><span class="n">8</span><span>Transactions</span><span class="d" data-done="08_transactions"></span></a></li><li><a href="pubsub.html"><span class="n">9</span><span>Pub/sub</span><span class="d" data-done="09_pubsub"></span></a></li><li><a href="append-log.html"><span class="n">10</span><span>Append log</span><span class="d" data-done="10_append_log"></span></a></li><li><a href="snapshots.html"><span class="n">11</span><span>Snapshots</span><span class="d" data-done="11_snapshots"></span></a></li><li><a href="replication.html"><span class="n">12</span><span>Replication</span><span class="d" data-done="12_replication"></span></a></li><li><a href="access.html"><span class="n">13</span><span>Access</span><span class="d" data-done="13_access"></span></a></li></ol><h2>Guide</h2><ul><li><a href="start.html"><span>Start here</span></a></li><li><a href="design.html"><span>Inside the server</span></a></li><li><a href="commands.html"><span>Commands</span></a></li><li><a href="troubleshooting.html" aria-current="page"><span>Troubleshooting</span></a></li><li><a href="glossary.html"><span>Glossary</span></a></li></ul></nav>
-<main id="main" class="prose">
-<h1>Troubleshooting</h1>
-<p>What common failures mean and where to look first.</p>
+<header class="topbar">
+<a class="brand" href="index.html">Build Redis <span>/ field guide</span></a>
+<nav class="nav" aria-label="Main"><a href="index.html">Guide</a><a href="story.html" class="opt">Story</a><a href="commands.html">Commands</a><a href="test.html">Test</a><a href="https://github.com/JeyaVardhan-L/creating-redis">GitHub</a></nav>
+</header>
+<main class="page" id="main">
+<div class="backbar"><a class="backlink" href="index.html#contents">&larr; Contents</a></div>
+<div class="divider">When something breaks</div>
+<article>
+<header class="chapter-head"><h1>When something breaks</h1><p class="lede">What the common failures mean, and where to look first.</p></header>
+<div class="prose">
+<details class="jump"><summary>On this page</summary><ol><li><a href="#nothing-is-listening-on-port">Nothing is listening on port ...</a></li><li><a href="#nameerror-attributeerror-or-importerror">NameError, AttributeError or ImportError</a></li><li><a href="#err-unknown-command">ERR unknown command</a></li><li><a href="#a-test-times-out">A test times out</a></li><li><a href="#expected-b-x-got-x">Expected b’x', got 'x'</a></li><li><a href="#the-data-is-gone-after-a-restart">The data is gone after a restart</a></li><li><a href="#a-replica-never-comes-up">A replica never comes up</a></li><li><a href="#on-windows">On Windows</a></li><li><a href="#still-stuck">Still stuck?</a></li></ol></details>
 <h2 id="nothing-is-listening-on-port">Nothing is listening on port ...</h2>
 <p>The checker started your program and could not connect within ten seconds, or the program stopped. What it printed is shown below the message.</p>
-<ul><li>If you see a traceback, your program crashed. Start there.</li><li>If you see nothing, check that you listen on the port from <code>--port</code> and not always on 6379.</li><li>Listen on <code>127.0.0.1</code>. Some systems treat <code>localhost</code> as an IPv6 address.</li><li>If your program fails on an option it does not know, make it ignore unknown options, as the starter file does.</li></ul>
+<ul><li>If you see a traceback, your program crashed. Read its last line first.</li><li>If you see nothing, check that you listen on the port from <code>--port</code>.</li><li>Listen on <code>127.0.0.1</code>. On some systems <code>localhost</code> means something else.</li></ul>
+<h2 id="nameerror-attributeerror-or-importerror">NameError, AttributeError or ImportError</h2>
+<p>Most often a small block was missed. Look for these:</p>
+<ul><li>An “Add to the imports” block that you skipped.</li><li>Lines for <code>__init__</code> that landed in the wrong class. <code>Session</code>, <code>Connection</code> and <code>Server</code> each have one.</li><li>Wrong indentation. Methods of a class start with four spaces, their contents with eight.</li></ul>
+<p>Then compare with the finished chapter:</p>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python checkpoint.py 4
+</code></pre></div>
+<h2 id="err-unknown-command">ERR unknown command</h2>
+<p>The file with that command was not loaded. Check the imports in <code>main.py</code>. Each chapter adds one line there.</p>
 <h2 id="a-test-times-out">A test times out</h2>
-<p>Your server did not reply. The usual causes, most common first:</p>
-<ol><li>You wait for more bytes although a whole command is already in the buffer. Go on parsing until it says “not complete”.</li><li>The announced length and the bytes you sent do not match, so the client is still waiting for the rest.</li><li>An exception ended the connection’s code without a reply. Look at what your server printed.</li><li>A blocked client was never woken. Check that the push looks at the waiting clients for that key.</li></ol>
-<p>Print both sides as raw bytes. In Python, <code>print(repr(data))</code> shows every <code>\r\n</code>.</p>
+<p>Your server did not answer. The usual reasons, most common first:</p>
+<ol><li>An exception ended the connection. Look at what your server printed.</li><li>A whole command is in the buffer, but you are waiting for more bytes. Look at the loop in <code>pump</code>.</li><li>The length you announced and the bytes you sent do not match, so the client waits for the rest.</li><li>Nobody woke a waiting client. Look at <code>serve_waiting</code>.</li></ol>
+<p>To see the bytes, add <code>print(repr(data))</code> in <code>data_received</code>. It shows every <code>\r\n</code>.</p>
 <h2 id="expected-b-x-got-x">Expected b’x', got 'x'</h2>
-<p>The tests keep statuses and data apart. <code>'OK'</code> came as <code>+OK</code>, while <code>b'OK'</code> came as <code>$2\r\nOK</code>. You sent the right text in the wrong type.</p>
-<p>In the same way, <code>None</code> is the missing value <code>$-1</code>, and <code>null array</code> is <code>*-1</code>. The lesson says which one it wants.</p>
-<h2 id="it-passes-alone-and-fails-with-the-others">It passes alone and fails with the others</h2>
-<p><code>python check.py 5 --only</code> passes, but <code>python check.py 5</code> does not. An earlier lesson is broken: look at which one says <code>FAIL</code>. New checks in dispatch are the usual cause.</p>
-<p>If the failures come and go, your computer may be busy. Run one lesson at a time with <code>--jobs 1</code>.</p>
+<p>The tests keep statuses and data apart. <code>'OK'</code> came as <code>+OK</code>, and <code>b'OK'</code> came as <code>$2\r\nOK</code>. You sent the right text in the wrong form. In the same way, <code>None</code> is <code>$-1</code>, and <code>null array</code> is <code>*-1</code>.</p>
 <h2 id="the-data-is-gone-after-a-restart">The data is gone after a restart</h2>
-<ul><li>Is <code>--dir</code> used for every file? The checker looks there.</li><li>Did you open the log to append? Mode <code>wb</code> empties it.</li><li>Are writes held in a buffer? The tests stop your server without warning, so anything still in your program’s memory is lost.</li><li>Does the replay use the normal dispatch? Then check that it is not refused by a login or replica check.</li></ul>
+<ul><li>Did you start the server with the same <code>--dir</code> both times?</li><li>Did you use <code>--appendonly yes</code> both times?</li><li>Is the log opened with mode <code>"ab"</code>? Mode <code>"wb"</code> empties it.</li></ul>
 <h2 id="a-replica-never-comes-up">A replica never comes up</h2>
-<ul><li>Write down every byte in both directions and compare it with the conversation in lesson 12.</li><li>After the snapshot there is no <code>\r\n</code>. Reading two extra bytes breaks the first command.</li><li>Bytes that arrive with the snapshot belong to the next phase. Do not throw the rest of the buffer away.</li></ul>
+<ul><li>Compare every message with the figure in chapter 12.</li><li>After the snapshot there is no <code>\r\n</code>. If you read two bytes too many, the first command is broken.</li><li>Bytes that arrive together with the snapshot belong to the next phase. Leave them in the buffer.</li></ul>
 <h2 id="on-windows">On Windows</h2>
-<ul><li>If <code>python</code> opens the Microsoft Store, install Python from python.org, or use <code>py</code> instead.</li><li><code>redis-cli</code> has no official Windows version. You can use it inside WSL.</li></ul>
+<ul><li>If <code>python</code> opens the Microsoft Store, install Python from python.org, or use <code>py</code> instead.</li><li>If PowerShell shows an error about running scripts, use the Command Prompt.</li><li><code>redis-cli</code> has no official Windows version. <code>talk.py</code> does the same job here.</li></ul>
 <h2 id="still-stuck">Still stuck?</h2>
-<p>Run the failing test against the finished server and compare:</p>
-<div class="code"><pre tabindex="0" role="region" aria-label="Terminal"><code>python check.py 3 --only --reference
-</code></pre><button class="copy" type="button" hidden>Copy</button></div>
-<p>Then read the test. Each one is a few lines long, and its name says what it is about.</p>
+<p>Run the same test against the finished server:</p>
+<div class="excerpt is-plain"><pre tabindex="0" role="region" aria-label="Terminal"><code data-code>python check.py 3 --only --reference
+</code></pre></div>
+<p>If that passes, read the test itself in <code>tests/</code>. Each one is a few lines long, and its name says what it is about. If you think the guide is wrong, please <a href="https://github.com/JeyaVardhan-L/creating-redis/issues">open an issue</a>.</p>
 
-<nav class="turn" aria-label="Before and next"><a href="commands.html"><span>Before this</span>Commands</a><a href="glossary.html"><span>Next</span>Glossary</a></nav>
-</main>
-<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#nothing-is-listening-on-port">Nothing is listening on port ...</a></li><li><a href="#a-test-times-out">A test times out</a></li><li><a href="#expected-b-x-got-x">Expected b&#x27;x&#x27;, got &#x27;x&#x27;</a></li><li><a href="#it-passes-alone-and-fails-with-the-others">It passes alone and fails with the others</a></li><li><a href="#the-data-is-gone-after-a-restart">The data is gone after a restart</a></li><li><a href="#a-replica-never-comes-up">A replica never comes up</a></li><li><a href="#on-windows">On Windows</a></li><li><a href="#still-stuck">Still stuck?</a></li></ul></aside>
 </div>
-<footer class="foot"><div class="container foot__in">
-<p>An independent course, not connected to Redis Ltd. For learning, not for real data.</p>
-<p><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></p>
-</div></footer>
+</article>
+<nav class="pager measure" aria-label="Before and next"><a href="commands.html"><small>&larr; Before</small>Every command</a><a href="glossary.html"><small>Next &rarr;</small>Glossary</a></nav>
+<footer class="footer">
+<span>An independent course, not connected to Redis Ltd. For learning, not for real data.</span>
+<span><a href="https://github.com/JeyaVardhan-L/creating-redis/issues">Report a mistake</a></span>
+</footer>
+</main>
+<script src="assets/site.js" defer></script>
+<script src="assets/figures.js" defer></script>
 </body>
 </html>

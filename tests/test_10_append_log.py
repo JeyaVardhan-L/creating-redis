@@ -35,6 +35,12 @@ class AppendLog(Lesson):
         self.c("INCR", "a")
         self.assertEqual(self.log_path().read_bytes(), pack("SET", "a", 1) + pack("INCR", "a"))
 
+    def test_a_transaction_is_logged_once(self):
+        for command in ("MULTI", ("INCR", "a"), ("INCR", "b"), "EXEC"):
+            self.c(*([command] if isinstance(command, str) else command))
+        self.assertEqual(self.log_path().read_bytes(), pack("MULTI") + pack("INCR", "a")
+                         + pack("INCR", "b") + pack("EXEC"))
+
     def test_data_survives_a_crash(self):
         self.c("SET", "s", b"\r\n\0")
         self.c("RPUSH", "l", 1, 2, 3)

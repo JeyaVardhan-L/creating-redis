@@ -1,146 +1,276 @@
-# 7. Streams
+# 7. A log everyone can read
 
-Keep a log of events that many readers can follow, each at its own pace.
+Keep events in order, and let many readers follow at their own speed.
 
-## The idea
+Every sale at Nightowl interests several programs. One sends emails, one updates the "hot tonight" board, one looks for fraud. A list does not work here: when one program pops a sale, the others never see it.
 
-Popping from a list removes the item, so only one reader gets it. A stream keeps its entries. Each reader remembers the ID of the last entry it saw and asks for what came after.
+A *stream* is a log. Entries are added at the end and they stay. Reading takes nothing away.
 
-An ID is two numbers, `milliseconds-sequence`. IDs in a stream always rise. That one rule means the log is sorted by construction: adding goes at the end, and finding a position is a binary search.
+## Each reader keeps its own place
 
-Store an ID as a pair of integers and compare pairs. Compared as text, `9-0` would come after `10-0`.
+So how does a reader know what is new? Every entry has an ID, and the IDs always go up. The reader remembers the last ID it saw and asks for everything after it. The server stores nothing about its readers.
 
-## One log, two readers
+[Figure: One log, two readers](https://jeyavardhan-l.github.io/creating-redis/streams.html#readers) Add some sales and let the two readers catch up at different times. Neither of them can take anything from the other.
 
-```text
-stream   5-1   5-2   7-0   9-3
-                ^            ^
-             reader A      reader B
-             saw 5-2       saw 9-3
+A new reader can join at any time and start from the beginning. A reader that crashed goes on from the last ID it wrote down.
 
-XREAD STREAMS log 5-2   gives A   7-0 and 9-3
-XREAD STREAMS log 9-3   gives B   nothing yet
-```
+## IDs that only go up
 
-The server stores nothing about A or B. Each keeps its own place. A reader can start again from 0 at any time, and a new one can join without anyone noticing.
+An ID is two numbers, `milliseconds-sequence`. The first is a clock time. The second tells apart entries from the same millisecond.
 
-## Choosing IDs
+The client can choose the whole ID, half of it, or leave it to the server:
 
 | Client sends | You store |
 |---|---|
-| `5-3` | `5-3`, if it is above the last ID. Otherwise an error |
-| `5-*` | The next free sequence in millisecond 5 |
-| `*` | The current time and the next free sequence |
+| `5-3` | `5-3`, if that is above the last ID |
+| `5-*` | The next free number in millisecond 5 |
+| `*` | The current time and the next free number |
 
-The next sequence is the last one plus 1 if the millisecond is the same, and 0 if it is new. `0-0` is never valid, so `0-*` on a new stream gives `0-1`. You get that for free if an empty stream's last ID is `0-0`.
+[Figure: Which ID comes next?](https://jeyavardhan-l.github.io/creating-redis/streams.html#nextid) Try some IDs against this stream. A few of the examples are refused, and the text says why.
 
-Clocks can jump back. For `*`, use the larger of the current time and the last entry's time.
+The rule "always up" buys a lot. The log is sorted without any work, so finding a position is the halving from chapter 4. And a reader that asks for "after 5-2" can be sure that nothing will ever appear before that point.
 
-## Build it
+## Step 1: read and choose IDs
 
-| Command | Reply |
-|---|---|
-| `XADD key id field value...` | The ID that was stored |
-| `XLEN key` | Number of entries |
-| `XRANGE key from to [COUNT n]` | Entries as `[id, [field, value...]]`, both ends included |
-| `XREAD [COUNT n] [BLOCK ms] STREAMS key... id...` | For each stream with news, `[key, entries]` |
+Keep an ID as a pair of numbers. As text, `10-0` would come before `9-0`.
 
-In `XRANGE`, `-` and `+` mean the lowest and highest ID, and `(` before an ID leaves it out. A bare `7` means `7-0` as a start and "all of 7" as an end.
-
-`XREAD` returns entries strictly after the ID given. All the keys come first and then all the IDs. With no news it returns a null array.
-
-## Step by step
-
-**Turn IDs into pairs at once.** Python compares tuples from left to right, which is just the order you need.
-
-```python
-LARGEST = 2**64 - 1
-
-def read_id(text, sequence_if_missing):
-    parts = text.split(b"-")
-    if len(parts) > 2 or not all(p.isdigit() and len(p) <= 20 for p in parts):
-        raise ValueError("ERR Invalid stream ID specified as stream command argument")
-    first = int(parts[0])
-    return first, int(parts[1]) if len(parts) == 2 else sequence_if_missing
-
-assert read_id(b"9-0", 0) < read_id(b"10-0", 0)
-assert read_id(b"7", 0) == (7, 0)
-assert read_id(b"7", LARGEST) == (7, LARGEST)
-```
-
-**Choose the next ID in one function.** Pass in the last ID and the time, so you can test it without a clock.
-
-```python
-def next_id(text, last, now):
-    if text == b"*":
-        first = max(now, last[0])
-    elif text.endswith(b"-*"):
-        first = int(text[:-2])
-    else:
-        new = read_id(text, 0)
-        if new == (0, 0):
-            raise ValueError("must be greater than 0-0")
-        if new <= last:
-            raise ValueError("is equal or smaller than the last ID")
-        return new
-    if first < last[0]:
-        raise ValueError("is equal or smaller than the last ID")
-    return first, last[1] + 1 if first == last[0] else 0
-
-assert next_id(b"0-*", (0, 0), now=0) == (0, 1)
-assert next_id(b"5-*", (5, 2), now=0) == (5, 3)
-assert next_id(b"6-*", (5, 2), now=0) == (6, 0)
-assert next_id(b"*", (900, 4), now=800) == (900, 5)     # the clock went back
-```
-
-**Find a range by halving.** IDs only rise, so the list is already sorted.
-
-```python
+```python new streams.py
+"""Append-only logs. Every entry has an ID, and IDs only go up."""
 from bisect import bisect_left, bisect_right
 
-ids = [(5, 1), (5, 2), (7, 0), (9, 3)]
-low = bisect_left(ids, read_id(b"5", 0))
-high = bisect_right(ids, read_id(b"7", LARGEST))
-assert ids[low:high] == [(5, 1), (5, 2), (7, 0)]        # XRANGE log 5 7
-assert ids[bisect_right(ids, (7, 0)):] == [(9, 3)]      # XREAD after 7-0
+from commands import MANY, command
+from resp import NULL_ARRAY, ReplyError
+from store import KINDS, now_ms
+from values import SYNTAX, whole_number
+from waiting import Wait
+
+BAD_ID = "ERR Invalid stream ID specified as stream command argument"
+TOO_SMALL = ("ERR The ID specified in XADD is equal or smaller than "
+             "the target stream top item")
+HIGHEST = 2**64 - 1
+
+
+class Stream:
+    def __init__(self):
+        self.ids = []               # pairs: (milliseconds, sequence)
+        self.fields = []            # what each entry holds
+        self.last_id = (0, 0)
+
+    def __len__(self):
+        return len(self.ids)
+
+    def append(self, entry_id, fields):
+        self.ids.append(entry_id)
+        self.fields.append(fields)
+        self.last_id = entry_id
+
+
+KINDS[Stream] = "stream"
+
+
+def read_id(text, missing=0):
+    """5-3 becomes (5, 3). For a plain 5, `missing` fills the gap."""
+    parts = text.split(b"-")
+    for part in parts:
+        if not part.isdigit() or len(part) > 20 or int(part) > HIGHEST:
+            raise ReplyError(BAD_ID)
+    if len(parts) > 2:
+        raise ReplyError(BAD_ID)
+    return int(parts[0]), int(parts[1]) if len(parts) == 2 else missing
+
+
+def show_id(entry_id):
+    return "%d-%d" % entry_id
+
+
+def next_id(text, last, now):
+    if text == b"*":
+        time = max(now, last[0])    # the clock may have been set back
+    elif text.endswith(b"-*"):
+        time = read_id(text[:-2])[0]
+    else:
+        chosen = read_id(text)
+        if chosen == (0, 0):
+            raise ReplyError("ERR The ID specified in XADD must be "
+                             "greater than 0-0")
+        if chosen <= last:
+            raise ReplyError(TOO_SMALL)
+        return chosen
+    if time < last[0]:
+        raise ReplyError(TOO_SMALL)
+    return time, last[1] + 1 if time == last[0] else 0
 ```
 
-`XRANGE` includes its start, so it uses `bisect_left`. `XREAD` leaves it out, so it uses `bisect_right`.
+`next_id` gets the last ID and the time as arguments, so you can test it without a stream and without a clock:
 
-**Check before you create.** `XADD new 0-0 a 1` must fail without leaving an empty stream behind.
+```python try
+from streams import next_id, read_id
 
-## Waiting for entries
+assert read_id(b"9-0") < read_id(b"10-0")
+assert next_id(b"5-*", (5, 2), now=0) == (5, 3)
+assert next_id(b"6-*", (5, 2), now=0) == (6, 0)
+assert next_id(b"0-*", (0, 0), now=0) == (0, 1)
+assert next_id(b"*", (900, 4), now=800) == (900, 5)
+```
 
-`XREAD BLOCK` can reuse the waiting from lesson 3, with two differences:
+The fourth line is worth a look. An empty stream has the last ID `0-0`, and that makes the first automatic ID `0-1` without a special case.
 
-- Reading takes nothing away, so one new entry answers every waiting reader.
-- `$` means "after whatever is last now". Work it out once, when the command arrives. If you work it out again on waking, the new entry is already the last one and the reader sees nothing.
+## Step 2: add and read back
 
-## Check
+Work out the ID before you create the stream. A refused `XADD` must not leave an empty stream behind.
+
+```python add streams.py
+@command("XADD", 4, MANY, writes=True)
+def xadd(server, session, key, wanted, *fields):
+    if len(fields) % 2:
+        raise ReplyError("ERR wrong number of arguments for 'xadd' command")
+    stream = server.store.get(key, Stream)
+    last = stream.last_id if stream else (0, 0)
+    entry_id = next_id(wanted, last, now_ms())
+    server.store.get_or_create(key, Stream).append(entry_id, list(fields))
+    server.store.changed(key)
+    server.log_as = [b"XADD", key, show_id(entry_id), *fields]
+    return show_id(entry_id)
+
+
+@command("XLEN", 1)
+def xlen(server, session, key):
+    return len(server.store.get(key, Stream) or ())
+
+
+def entries(stream, low, high, count=None):
+    if count is not None:
+        high = min(high, low + count)
+    return [[show_id(stream.ids[i]), stream.fields[i]]
+            for i in range(low, high)]
+
+
+@command("XRANGE", 3, 5)
+def xrange(server, session, key, start, end, *options):
+    count = None
+    if options:
+        if len(options) != 2 or options[0].upper() != b"COUNT":
+            raise ReplyError(SYNTAX)
+        count = max(whole_number(options[1]), 0)
+    # A "(" in front leaves that ID itself out.
+    find_low = bisect_right if start[:1] == b"(" else bisect_left
+    find_high = bisect_left if end[:1] == b"(" else bisect_right
+    start, end = start.removeprefix(b"("), end.removeprefix(b"(")
+    first = (0, 0) if start == b"-" else read_id(start)
+    last = (HIGHEST, HIGHEST) if end == b"+" else read_id(end, HIGHEST)
+    stream = server.store.get(key, Stream)
+    if stream is None:
+        return []
+    return entries(stream, find_low(stream.ids, first),
+                   find_high(stream.ids, last), count)
+```
+
+In `XRANGE`, `-` means the lowest ID and `+` the highest. A plain `7` as an end means "all of millisecond 7", which is why `read_id` gets the highest sequence for the gap.
+
+## Step 3: follow a stream
+
+`XREAD` asks several streams at once: first all the names, then all the IDs. With `BLOCK` it can wait, and the `Wait` from chapter 3 does that without any change to the server.
+
+```python add streams.py
+def read_options(words):
+    """Splits XREAD's words into count, block, names and IDs."""
+    words, count, block = list(words), None, None
+    while words and words[0].upper() != b"STREAMS":
+        option = words.pop(0).upper()
+        if option not in (b"COUNT", b"BLOCK") or not words:
+            raise ReplyError(SYNTAX)
+        number = whole_number(words.pop(0))
+        if number < 0:
+            raise ReplyError("ERR timeout is negative")
+        if option == b"COUNT":
+            count = number or None
+        else:
+            block = number
+    names = words[1:]
+    if not names or len(names) % 2:
+        raise ReplyError("ERR Unbalanced 'xread' list of streams: for each "
+                         "stream key an ID, '+', or '$' must be specified.")
+    half = len(names) // 2
+    return count, block, names[:half], names[half:]
+
+
+@command("XREAD", 3, MANY)
+def xread(server, session, *words):
+    count, block, keys, ids = read_options(words)
+    after = {}
+    for key, text in zip(keys, ids):
+        stream = server.store.get(key, Stream)
+        if text == b"$":            # after whatever is last right now
+            after[key] = stream.last_id if stream else (0, 0)
+        else:
+            after[key] = read_id(text)
+
+    def attempt():
+        news = []
+        for key, seen in after.items():
+            stream = server.store.get(key, Stream)
+            if stream and stream.last_id > seen:
+                low = bisect_right(stream.ids, seen)
+                news.append([key, entries(stream, low, len(stream), count)])
+        return news or None
+
+    reply = attempt()
+    if reply is not None:
+        return reply
+    if block is None:
+        return NULL_ARRAY
+    return Wait(keys, attempt, block / 1000, lambda: NULL_ARRAY)
+```
+
+```python imports main.py
+import streams
+```
+
+> **Trap.** `$` means "after the last entry *at this moment*". Work it out once, when the command arrives. If you work it out again on waking up, the new entry is already the last one, and the reader sees nothing.
+
+Compare this with `BLPOP`. There, one item woke one client. Here one entry wakes every reader, because reading takes nothing away.
+
+## See it work
+
+```
+python talk.py
+6379> XADD sales * show luna seats 2
+"1767100000000-0"
+6379> XADD sales * show volt seats 1
+"1767100004211-0"
+6379> XRANGE sales - + COUNT 1
+1) 1) "1767100000000-0"
+   2) 1) "show"
+      2) "luna"
+      3) "seats"
+      4) "2"
+```
+
+Your IDs will differ, because they hold your clock's time.
 
 ```
 python check.py 7
 ```
 
+## Say it out loud
+
+**In:** When would you use a stream instead of a list?
+
+**Out:** A list hands each item to one worker, and then the item is gone. A stream keeps its entries, so several readers can follow the same events, each at its own speed, and old entries can be read again. The reader remembers its own position as an ID, and the server does not have to.
+
 ## Test yourself
 
-<details><summary>Why have a sequence number at all?</summary>
+<details><summary>Can the server put a late entry between two old ones?</summary>
 
-Many entries can arrive in the same millisecond. The sequence keeps their IDs different and in order.
+No. A reader that has already passed that point would never see it.
 </details>
 
-<details><summary>Can the server insert a late entry between two old ones?</summary>
+<details><summary>What goes wrong if a reader uses $ for every call?</summary>
 
-No. A reader that has already passed that point would never see it. Refusing keeps the promise that "after the last ID I saw" covers everything new.
+Entries that arrive between two calls are missed. Use `$` for the first call only, and after that the last ID you received.
 </details>
 
-<details><summary>When would you choose a list instead of a stream?</summary>
+<details><summary>How do several workers share one stream?</summary>
 
-When each job should go to one worker and then disappear. When several readers need the same entries, or you want to read old ones again, use a stream.
+Real Redis has *consumer groups* for that. The server then remembers which worker got which entry. This course leaves them out.
 </details>
-
-## Go further
-
-A reader that uses `$` for every call can miss entries that arrive between two calls. Write a small client that never misses one. Then read about consumer groups, which share one stream between several workers.
-
-Reference: [streams.py](../reference/commands/streams.py). Manual: [Streams](https://redis.io/docs/latest/develop/data-types/streams/).
